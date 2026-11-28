@@ -37,7 +37,7 @@ sed -i "s/^PRICEFINDER_DB_PASSWORD=.*/PRICEFINDER_DB_PASSWORD=testpass123/" web/
 
 play() {
   docker exec -u sparrow -w /home/sparrow/HomeLab/ansible $NAME bash -c \
-    'ANSIBLE_FORCE_COLOR=0 ansible-playbook install-homelab.yml --become-password-file /tmp/bp' > "$LOGS/run$1.log" 2>&1 \
+    'ANSIBLE_FORCE_COLOR=0 ansible-playbook install-homelab.yml --diff --become-password-file /tmp/bp' > "$LOGS/run$1.log" 2>&1 \
     || { echo "Прогон $1 упал, лог: $LOGS/run$1.log"; grep -E 'fatal:|failed:' "$LOGS/run$1.log" | cut -c1-300; exit 1; }
   grep -A1 'PLAY RECAP' "$LOGS/run$1.log" | tail -1
 }
