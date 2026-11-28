@@ -4,7 +4,7 @@
 
 **Goal:** вместо постоянных точек на всех связях — цепочки вызовов (янтарь) и маршруты между сервисами (холодный цвет) в своём ритме.
 
-**Architecture:** чистая логика — в новом ES-модуле `web/graph/js/flows.js` (без DOM и без графа, тестируется `node --test`). `app.js` подмешивает слой сервисов в данные в `prepare()` и запускает планировщики, которые зовут `graph.emitParticle(link)`. Маршруты — в `web/graph/data/services.json`.
+**Architecture:** чистая логика — в новом ES-модуле `web/graph/js/flows.js` (без DOM и без графа, тестируется `node --test`). `app.js` подмешивает слой сервисов в данные в `prepare()` и запускает планировщики, которые зовут `graph.emitParticle(link)`. Маршруты — в `web/graph/services.json`.
 
 **Tech Stack:** vanilla JS (ES-модули), 3d-force-graph 1.73.4 (`emitParticle`), `node --test`, Playwright для скриншота.
 
@@ -52,7 +52,7 @@
 
 ### Task 2: Маршруты `services.json`
 
-**Files:** Create `web/graph/data/services.json`
+**Files:** Create `web/graph/services.json`
 
 Формат: `{ "services":[{id,label,dir?,about}], "routes":[{from,to,what,every,wave?}] }`. Сервисы и маршруты — из дизайна (шлюз, Server Monitor, deploy-agent, Docker, PriceFinder API/бот, PostgreSQL, проверка текста, LanguageTool, Prometheus, node/smartctl/fail2ban/fail2ban-detail/cadvisor-экспортёры, Alloy, Loki, Grafana, ClamAV, AutoDealFinder, ss.com, Telegram, graphify-watch, этот граф, сайты визитки и грузоперевозок). Экспортёры → Prometheus: `every: 15, wave: "scrape"`; Grafana: `every: 30`; Alloy → Loki: `every: [1,3]`; шлюз → сайты: `every: [3,12]`; остальное: `[5,20]`.
 
@@ -69,7 +69,7 @@
 - Маршруты: для каждого свой `setTimeout(nextDelay(every))`; маршруты с одинаковым `wave` стреляют вместе.
 - Узлы-сервисы: `nodeVal` 14, цвет `#9fe3ff`; подписи сервисов в слое подписей видны всегда (не только при «Подписи»). `legendKey` → «Сервисы». В карточке: вид «Сервис», вместо файла — `about`; `RELATION.route = "шлёт данные"`.
 - Легенда: под переключателем — две строки «● функции — вызовы в коде», «● сервисы — сеть между контейнерами».
-- MAINTENANCE.md, «Новый Docker-сервис»: пункт «маршруты → `web/graph/data/services.json`».
+- MAINTENANCE.md, «Новый Docker-сервис»: пункт «маршруты → `web/graph/services.json`».
 
 - [ ] **Step 1:** реализовать.
 - [ ] **Step 2:** `node --test web/graph/tests/` → PASS; открыть :8083 в Playwright, 12 с подождать, ошибок в консоли нет, скриншот (десктоп и телефон).
