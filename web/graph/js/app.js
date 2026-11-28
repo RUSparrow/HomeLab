@@ -4,13 +4,12 @@
 // в уже нарисованный граф, не сбрасывая раскладку.
 // Поверх кода — слой сервисов (services.json): кто кому шлёт данные по сети.
 
-import { buildServiceLayer, entryPoints, callIndex, nextHops, nextDelay, CALL_RELATIONS } from "./flows.js?v=1";
+import { buildServiceLayer, CALL_RELATIONS } from "./flows.js?v=2";
 
 const DATA_URL = "/data/graph.json";
 const SERVICES_URL = "services.json";
 const FN_COLOR = "#fbb26a";    // пакеты функций — янтарь
 const SVC_COLOR = "#9fe3ff";   // сервисы и их пакеты — холодный свет
-const MAX_CHAINS = 6, CHAIN_EVERY_MS = 1500, HOP_MS = 800, MAX_DEPTH = 6;
 const POLL_MS = 8000;
 
 const $ = (id) => document.getElementById(id);
@@ -58,8 +57,6 @@ let lastModified = null;
 let firstLoad = true;
 const neighbors = new Map();  // id → Set(id)
 const linksOf = new Map();    // id → [link]
-const linkByKey = new Map();  // "источник|цель|связь" → живой объект связи (для emitParticle)
-let callIdx = new Map(), entries = [];
 
 // ---------- Цвета ----------
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -116,11 +113,13 @@ const graph = ForceGraph3D({ controlType: "orbit" })($("graph"))
   .linkOpacity(1)
   .linkVisibility((l) => l.relation !== "anchor")
   .linkWidth((l) => ((selected || hovered) && (l.source.id === (selected || hovered).id || l.target.id === (selected || hovered).id) ? 0.5 : 0))
-  // Постоянный поток — только у выбранного узла; остальное шлют цепочки и маршруты (ниже)
+  // Поток идёт всегда и везде: янтарь — по вызовам в коде, голубой — по маршрутам сервисов.
+  // У выбранного узла — гуще по всем его связям, остальные приглушены.
   .linkDirectionalParticles((l) => {
     if (!flowOn || l.relation === "anchor") return 0;
     const f = selected || hovered;
-    return f && (l.source.id === f.id || l.target.id === f.id) ? 3 : 0;
+    if (f) return l.source.id === f.id || l.target.id === f.id ? 3 : 0;
+    return l.relation === "route" ? 2 : CALL_RELATIONS.has(l.relation) ? 1 : 0;
   })
   .linkDirectionalParticleWidth((l) => (l.relation === "route" ? 3 : 1.6))
   .linkDirectionalParticleSpeed((l) => (l.relation === "route" ? 0.012 : 0.02))
@@ -279,18 +278,20 @@ $("t-rotate").setAttribute("aria-pressed", String(controls.autoRotate));
 $("t-flow").setAttribute("aria-pressed", String(flowOn));
 toggle("t-rotate", (on) => { controls.autoRotate = on; });
 toggle("t-flow", (on) => { flowOn = on; refreshStyles(); });
-toggle("t-labels", (on) => { labelsOn = on; });
+toggle("t-labels", (on) => { labelsOn = on; labelLayer.hidden = !on; });
 $("t-fit").addEventListener("click", () => { select(null); graph.zoomToFit(reduceMotion ? 0 : 900, 40); });
 
 // ---------- Подписи главных узлов (HTML поверх сцены) ----------
-let labelsOn = false;
+let labelsOn = true;
 const labelLayer = document.createElement("div");
 labelLayer.className = "labels";
 document.body.appendChild(labelLayer);
-// Подписи сервисов видны всегда, главных узлов кода — по кнопке «Подписи»
+// Кнопка «Подписи» включает все сразу: сервисы и главные узлы кода
 function drawLabels() {
+  requestAnimationFrame(drawLabels);
+  if (!labelsOn) return;
   const all = graph.graphData().nodes;
-  const top = [...all.filter((n) => n.service), ...(labelsOn ? [...all].filter((n) => !n.service).sort((a, b) => b._deg - a._deg).slice(0, 40) : [])];
+  const top = [...all.filter((n) => n.service), ...[...all].filter((n) => !n.service).sort((a, b) => b._deg - a._deg).slice(0, 40)];
   const placed = [];
   const html = [];
   for (const n of top) {
@@ -304,7 +305,6 @@ function drawLabels() {
     if (placed.length >= 60) break;
   }
   labelLayer.innerHTML = html.join("");
-  requestAnimationFrame(drawLabels);
 }
 
 // ---------- Данные и живое обновление ----------
@@ -328,7 +328,6 @@ function prepare(raw) {
 function index(data) {
   neighbors.clear();
   linksOf.clear();
-  linkByKey.clear();
   for (const n of data.nodes) { n._deg = 0; neighbors.set(n.id, new Set()); linksOf.set(n.id, []); }
   for (const l of data.links) {
     const s = typeof l.source === "object" ? l.source.id : l.source;
@@ -337,11 +336,7 @@ function index(data) {
     neighbors.get(t)?.add(s);
     linksOf.get(s)?.push(l);
     linksOf.get(t)?.push(l);
-    linkByKey.set(`${s}|${t}|${l.relation}`, l);
   }
-  const calls = data.links.filter((l) => CALL_RELATIONS.has(l.relation));
-  callIdx = callIndex(calls);
-  entries = entryPoints(calls);
   for (const n of data.nodes) n._deg = neighbors.get(n.id).size;
 }
 
@@ -437,60 +432,6 @@ async function load() {
   }
 }
 
-// ---------- Потоки ----------
-const idOf = (e) => (typeof e === "object" ? e.id : e);
-const canFlow = () => flowOn && !document.hidden;
-function emit(s, t, rel) {
-  const l = linkByKey.get(`${s}|${t}|${rel}`);   // связь могла исчезнуть после перезагрузки графа
-  if (l) { graph.emitParticle(l); flowStats[rel === "route" ? "routes" : "calls"]++; }
-  return Boolean(l);
-}
-// Для проверки из консоли или Playwright: сколько пакетов ушло и сколько цепочек идёт
-const flowStats = { calls: 0, routes: 0, get chains() { return chains; } };
-window.graphFlows = flowStats;
-
-// Цепочка вызовов: пакет идёт от точки входа по вызовам, ветвится, гаснет
-let chains = 0;
-function runChain(start) {
-  chains++;
-  const visited = new Set([start]);
-  let pending = 0;
-  const done = () => { if (pending === 0) chains--; };
-  const hop = (id, depth) => {
-    if (!canFlow() || depth >= MAX_DEPTH) return;
-    for (const l of nextHops(id, callIdx, visited)) {
-      const t = idOf(l.target);
-      visited.add(t);
-      if (!emit(id, t, l.relation)) continue;
-      pending++;
-      setTimeout(() => { pending--; hop(t, depth + 1); done(); }, HOP_MS);
-    }
-  };
-  hop(start, 0);
-  done();
-}
-setInterval(() => {
-  if (canFlow() && chains < MAX_CHAINS && entries.length) runChain(entries[Math.floor(Math.random() * entries.length)]);
-}, CHAIN_EVERY_MS);
-
-// Маршруты сервисов: у каждого свой ритм, маршруты одной волны стреляют вместе
-function startRoutes(spec) {
-  const groups = new Map();
-  for (const r of spec.routes) {
-    const key = r.wave || `${r.from}>${r.to}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  for (const list of groups.values()) {
-    const every = list[0].every;
-    const tick = () => {
-      if (canFlow()) for (const r of list) emit(`svc:${r.from}`, `svc:${r.to}`, "route");
-      setTimeout(tick, nextDelay(every));
-    };
-    setTimeout(tick, nextDelay(Array.isArray(every) ? every : [0, every]));   // разнести старты
-  }
-}
-
 let serviceSpec = null;
 async function init() {
   try {
@@ -500,7 +441,6 @@ async function init() {
     warn.forEach((w) => console.warn("services.json:", w));
   } catch { serviceSpec = null; }   // без слоя сервисов граф всё равно работает
   await load();
-  if (serviceSpec) startRoutes(serviceSpec);
   drawLabels();
 }
 
