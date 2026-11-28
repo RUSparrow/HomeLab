@@ -24,7 +24,7 @@ DOCKER_DESCRIPTIONS = {
     "clamav": "Антивирусная проверка файлов",
     "deploy-agent": "Агент развертывания",
     "duckdns": "Обновление домена DuckDNS",
-    "files-browser": "Файлы проекта (:8088), только чтение",
+    "files-browser": "Файлы проекта (:8088): просмотр и загрузка",
     "fail2ban-exporter": "Метрики Fail2ban",
     "grafana": "Панели мониторинга",
     "languagetool": "Проверка орфографии и грамматики",

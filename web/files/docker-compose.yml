@@ -1,13 +1,15 @@
 name: files
 
-# Файлы проекта: что сейчас лежит в ~/HomeLab (без скрытого .gitignore). Только чтение.
+# Файлы проекта: что сейчас лежит в ~/HomeLab (без скрытого .gitignore).
+# Просмотр, загрузка, перенос, переименование, удаление в корзину (.trash/, 30 дней).
 # Сайт отдаёт web-gateway на :8088.
 services:
   files-browser:
     build: .
     container_name: files-browser
     volumes:
-      - /home/sparrow/HomeLab:/repo:ro
+      # Запись нужна для «удалить / перенести / загрузить». Скрытое .gitignore сервер не трогает.
+      - /home/sparrow/HomeLab:/repo
     environment:
       - REPO_PATH=/repo
     restart: unless-stopped

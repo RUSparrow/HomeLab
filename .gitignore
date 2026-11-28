@@ -58,3 +58,6 @@ web/business-card/profile.json
 
 # Сертификаты шлюза (Let's Encrypt, ключи)
 web/gateway/certs/
+
+# Корзина сайта «Файлы проекта» (30 дней)
+.trash/

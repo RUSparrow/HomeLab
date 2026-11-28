@@ -52,3 +52,4 @@ web/graph/vendor/
 
 # Данные игровых серверов (на случай других игр рядом с minecraft)
 games/*/data/
+.trash/

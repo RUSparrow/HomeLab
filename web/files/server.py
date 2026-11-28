@@ -1,10 +1,11 @@
 """Файлы проекта (:8088 через веб-шлюз): что сейчас лежит в ~/HomeLab.
 
 Показывает только то, что не исключено .gitignore (git ls-files: в индексе + новые),
-поэтому .env, profile.json, папки с данными и .git сюда не попадают. Только чтение.
+поэтому .env, profile.json, папки с данными и .git сюда не попадают. Просмотр и изменения.
 Пометки «изменён / новый / удалён» — из git status.
 """
 import html
+import json
 import mimetypes
 import os
 import posixpath
@@ -13,7 +14,9 @@ import threading
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+from ops import Ops, OpError
 
 REPO = os.environ.get("REPO_PATH", "/repo")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -21,6 +24,7 @@ MAX_PREVIEW = 512 * 1024
 SNAPSHOT_TTL = 5  # секунд: чаще git не дёргаем
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
+TRASH_DAYS = 30
 MARKS = {"M": "изменён", "A": "новый", "?": "новый", "D": "удалён", "R": "переименован"}
 
 
@@ -62,7 +66,8 @@ class Snapshot:
                 i += 1  # следующий элемент — старое имя
             key = "?" if code == "??" else (code[1].strip() or code[0])
             self.marks[path] = MARKS.get(key, "изменён")
-        commit = _git(repo, "log", "-1", "--format=%h%x00%s%x00%ct").decode("utf-8", "replace").strip().split("\0")
+        log = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h%x00%s%x00%ct"], capture_output=True).stdout
+        commit = log.decode("utf-8", "replace").strip().split("\0")   # пустой репозиторий — без коммита
         self.commit = commit if len(commit) == 3 else None
 
     def visible(self, path):
@@ -78,14 +83,18 @@ class Snapshot:
             if not f.startswith(prefix):
                 continue
             head, _, rest = f[len(prefix):].partition("/")
+            full = os.path.join(self.repo, f)
+            st = os.stat(full) if os.path.exists(full) else None
             if rest:
-                e = entries.setdefault(head, {"name": head, "kind": "dir", "count": 0, "mark": ""})
+                # У папки — общий размер и время самого свежего файла внутри, как в проводнике
+                e = entries.setdefault(head, {"name": head, "kind": "dir", "count": 0, "mark": "", "size": 0, "mtime": None})
                 e["count"] += 1
+                if st:
+                    e["size"] += st.st_size
+                    e["mtime"] = max(e["mtime"] or 0, st.st_mtime)
                 if self.marks.get(f):
                     e["mark"] = "есть изменения"
             else:
-                full = os.path.join(self.repo, f)
-                st = os.stat(full) if os.path.exists(full) else None
                 entries[head] = {
                     "name": head, "kind": "file", "size": st.st_size if st else None,
                     "mtime": st.st_mtime if st else None,
@@ -141,7 +150,7 @@ def crumbs(path):
     return '<span class="sep">/</span>'.join(parts)
 
 
-def page(title, path, body, snap):
+def page(title, path, body, snap, folder=None):
     commit = ""
     if snap.commit:
         h, subj, ts = snap.commit
@@ -156,8 +165,8 @@ def page(title, path, body, snap):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=1">
-</head><body>
+<link rel="stylesheet" href="/static/style.css?v=3">
+</head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <header class="top">
   <a class="back" id="back" href="#">← Мониторинг</a>
   <div class="top__title"><h1>Файлы HomeLab</h1>{status}</div>
@@ -165,31 +174,60 @@ def page(title, path, body, snap):
   <nav class="crumbs" aria-label="Путь">{crumbs(path)}</nav>
 </header>
 <main>{body}</main>
-<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет. Только просмотр.</p>
+<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней.</p>
 <script>document.getElementById("back").href = location.protocol + "//" + location.hostname + ":8080";</script>
+<script src="/static/app.js?v=1"></script>
 </body></html>"""
 
 
-def dir_body(snap, folder):
+def dir_body(snap, folder, trash_count):
     rows = []
-    if folder:
-        up = posixpath.dirname(folder)
-        rows.append(f'<tr><td colspan="4"><a class="up" href="{"/browse/" + quote(up) if up else "/"}">.. наверх</a></td></tr>')
     for it in snap.listing(folder):
         full = f"{folder}/{it['name']}" if folder else it["name"]
-        mark = f'<span class="mark mark--{"del" if it["mark"] == "удалён" else "new" if it["mark"] == "новый" else "mod"}">{e(it["mark"])}</span>' if it["mark"] else ""
-        if it["kind"] == "dir":
-            rows.append(f'<tr class="is-dir"><td><a href="/browse/{quote(full)}"><i class="ico ico--dir"></i>{e(it["name"])}</a>{mark}</td>'
-                        f'<td class="num">{it["count"]} файл.</td><td></td><td></td></tr>')
-        elif it["mark"] == "удалён":
-            rows.append(f'<tr class="is-gone"><td><i class="ico"></i>{e(it["name"])}{mark}</td><td></td><td></td><td></td></tr>')
-        else:
-            rows.append(f'<tr><td><a href="/view/{quote(full)}"><i class="ico"></i>{e(it["name"])}</a>{mark}</td>'
-                        f'<td class="num">{human_size(it["size"])}</td><td class="num">{when(it["mtime"])}</td>'
-                        f'<td class="num"><a class="raw" href="/raw/{quote(full)}" download>скачать</a></td></tr>')
-    if len(rows) == (1 if folder else 0):
-        rows.append('<tr><td colspan="4" class="empty">Пусто</td></tr>')
-    return f'<table class="list"><thead><tr><th>Имя</th><th class="num">Размер</th><th class="num">Изменён</th><th></th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+        gone = it["mark"] == "удалён"
+        mark = f'<span class="mark mark--{"del" if gone else "new" if it["mark"] == "новый" else "mod"}">{e(it["mark"])}</span>' if it["mark"] else ""
+        is_dir = it["kind"] == "dir"
+        ext = "" if is_dir else (posixpath.splitext(it["name"])[1][1:].lower())
+        kind = f"Папка · {it['count']} файл." if is_dir else (ext.upper() if ext else "Файл")
+        href = f"/browse/{quote(full)}" if is_dir else f"/view/{quote(full)}"
+        name = (f'<i class="ico{" ico--dir" if is_dir else ""}"></i>{e(it["name"])}' if gone
+                else f'<a href="{href}"><i class="ico{" ico--dir" if is_dir else ""}"></i>{e(it["name"])}</a>')
+        rows.append(
+            f'<tr class="row{" is-dir" if is_dir else ""}{" is-gone" if gone else ""}" data-path="{e(full)}" data-name="{e(it["name"])}" '
+            f'data-kind="{it["kind"]}" data-ext="{e(ext)}" data-size="{it["size"] or 0}" data-mtime="{it["mtime"] or 0}"{" data-gone" if gone else ""}>'
+            f'<td class="name">{name}{mark}</td><td class="type">{e(kind)}</td>'
+            f'<td class="num">{human_size(it["size"])}</td><td class="num">{when(it["mtime"])}</td>'
+            f'<td class="more"><button type="button" class="dots" aria-label="Действия">⋯</button></td></tr>')
+    if not rows:
+        rows.append('<tr class="empty-row"><td colspan="5" class="empty">Пусто — перетащите сюда файлы или нажмите «Загрузить»</td></tr>')
+    up = ""
+    if folder:
+        parent = posixpath.dirname(folder)
+        up = f'<a class="btn" href="{"/browse/" + quote(parent) if parent else "/"}" data-drop="{e(parent)}">↑ Наверх</a>'
+    trash = f'<a class="btn btn--ghost" href="/trash">Корзина{f" ({trash_count})" if trash_count else ""}</a>'
+    head = "".join(f'<th class="{c}"><button type="button" data-sort="{k}">{t}<i></i></button></th>'
+                   for k, t, c in (("name", "Имя", ""), ("type", "Тип", "type"), ("size", "Размер", "num"), ("mtime", "Изменён", "num")))
+    return f"""<div class="bar">{up}
+  <button type="button" class="btn btn--accent" id="upload-btn">Загрузить</button>
+  <button type="button" class="btn" id="mkdir-btn">Новая папка</button>
+  <span class="bar__sel" id="sel-info"></span>{trash}
+  <input type="file" id="upload-input" multiple hidden>
+</div>
+<table class="list" id="list"><thead><tr>{head}<th class="more"></th></tr></thead><tbody>{"".join(rows)}</tbody></table>
+<div class="drop" id="drop" hidden><p>Отпустите, чтобы загрузить в «{e(folder or "HomeLab")}»</p></div>"""
+
+
+def trash_body(items):
+    if not items:
+        return '<p class="empty">Корзина пуста.</p><p><a class="btn" href="/">← К файлам</a></p>'
+    rows = "".join(
+        f'<tr data-id="{e(i["id"])}"><td class="name"><i class="ico{" ico--dir" if i["dir"] else ""}"></i>{e(i["path"])}</td>'
+        f'<td class="num">{human_size(i["size"]) if not i["dir"] else "папка"}</td><td class="num">{when(i["deleted_at"])}</td>'
+        f'<td class="num"><button type="button" class="btn btn--small" data-restore>Восстановить</button> '
+        f'<button type="button" class="btn btn--small btn--danger" data-purge>Стереть</button></td></tr>' for i in items)
+    return f"""<div class="bar"><a class="btn" href="/">← К файлам</a><span class="bar__sel">Удалённое хранится {TRASH_DAYS} дней, потом стирается само.</span>
+  <button type="button" class="btn btn--danger" id="purge-all">Очистить корзину</button></div>
+<table class="list" id="trash"><thead><tr><th>Что и откуда</th><th class="num">Размер</th><th class="num">Удалено</th><th></th></tr></thead><tbody>{rows}</tbody></table>"""
 
 
 def file_body(snap, path):
@@ -263,10 +301,16 @@ class Handler(BaseHTTPRequestHandler):
                 break
         if path is None:
             return self.not_found(snap)
+        if url == "/trash":
+            return self.send(200, page("Корзина", "", trash_body(OPS.trash_list()), snap))
+        if url == "/api/folders":
+            dirs = sorted(snap.dirs - {""}, key=str.lower)
+            return self.send(200, json.dumps(dirs, ensure_ascii=False), "application/json; charset=utf-8")
         if url == "/" or url.startswith("/browse/"):
             if not snap.is_dir(path):
                 return self.not_found(snap)
-            return self.send(200, page(path or "HomeLab", path, dir_body(snap, path), snap))
+            body = dir_body(snap, path, len(OPS.trash_list()))
+            return self.send(200, page(path or "HomeLab", path, body, snap, folder=path))
         if url.startswith("/view/"):
             if not snap.visible(path):
                 return self.not_found(snap)
@@ -285,6 +329,101 @@ class Handler(BaseHTTPRequestHandler):
         return self.not_found(snap)
 
 
+# ---------- изменения ----------
+OPS = Ops(REPO)
+
+
+def _forget_snapshot():
+    with _lock:
+        _cache["snap"] = None
+
+
+def _same_site(handler):
+    """Изменения — только со страниц этого сайта. Пароля нет, поэтому защищаемся от того,
+    что чужая открытая вкладка тайком пошлёт запрос: нужен свой заголовок (браузер не даст
+    его поставить с чужого сайта без разрешения CORS) и Origin того же хоста."""
+    if handler.headers.get("X-Files-Action") != "1":
+        return False
+    origin = handler.headers.get("Origin")
+    if origin:
+        host = (handler.headers.get("Host") or "").split(":")[0]
+        return urlsplit(origin).hostname == host
+    return True
+
+
+def _api(handler, action, data):
+    if action == "delete":
+        return {"done": OPS.delete(data.get("paths") or [])}
+    if action == "move":
+        return {"done": OPS.move(data.get("paths") or [], data.get("dest", ""))}
+    if action == "rename":
+        return {"done": OPS.rename(data.get("path", ""), data.get("name", ""))}
+    if action == "mkdir":
+        return {"done": OPS.mkdir(data.get("folder", ""), data.get("name", ""))}
+    if action == "restore":
+        return {"done": OPS.restore(data.get("id", ""))}
+    if action == "purge":
+        if data.get("all"):
+            return {"done": OPS.purge(max_age_days=-1)}
+        return {"done": OPS.purge(item_id=data.get("id", ""))}
+    raise OpError("Неизвестное действие")
+
+
+def _handle_change(handler, run):
+    if not _same_site(handler):
+        return handler.send(403, json.dumps({"error": "Запрос не со страницы сайта"}, ensure_ascii=False), "application/json; charset=utf-8")
+    try:
+        result = run()
+        code = 200
+    except OpError as exc:
+        result, code = {"error": str(exc)}, 400
+    except (OSError, ValueError) as exc:
+        result, code = {"error": f"Не получилось: {exc}"}, 500
+    _forget_snapshot()
+    handler.send(code, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
+
+
+def do_POST(self):
+    url = urlsplit(self.path).path
+    if not url.startswith("/api/"):
+        return self.send(404, "нет", "text/plain")
+    length = int(self.headers.get("Content-Length") or 0)
+    if length > 1024 * 1024:
+        return self.send(413, "слишком большой запрос", "text/plain; charset=utf-8")
+    raw = self.rfile.read(length) if length else b"{}"
+
+    def run():
+        try:
+            data = json.loads(raw or b"{}")
+        except ValueError:
+            raise OpError("Неверный запрос")
+        return _api(self, url[len("/api/"):], data)
+    _handle_change(self, run)
+
+
+def do_PUT(self):
+    parts = urlsplit(self.path)
+    if parts.path != "/api/upload":
+        return self.send(404, "нет", "text/plain")
+    q = parse_qs(parts.query)
+    length = int(self.headers.get("Content-Length") or 0)
+    _handle_change(self, lambda: {"done": OPS.upload(q.get("dir", [""])[0], q.get("name", [""])[0], self.rfile, length)})
+
+
+Handler.do_POST = do_POST
+Handler.do_PUT = do_PUT
+
+
+def _purge_loop():
+    while True:
+        try:
+            OPS.purge(TRASH_DAYS)
+        except OSError:
+            pass
+        time.sleep(6 * 3600)
+
+
 if __name__ == "__main__":
+    threading.Thread(target=_purge_loop, daemon=True).start()
     print(f"Файлы HomeLab: {REPO} на :{PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -79,3 +79,57 @@ class RepoTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ApiGuardTest(unittest.TestCase):
+    """Изменения принимаются только со страниц самого сайта."""
+
+    def setUp(self):
+        import threading
+        from http.server import ThreadingHTTPServer
+        self.tmp = tempfile.TemporaryDirectory()
+        r = self.tmp.name
+        git(r, "init", "-q")
+        with open(os.path.join(r, ".gitignore"), "w") as f:
+            f.write(".trash/\n")
+        with open(os.path.join(r, "a.txt"), "w") as f:
+            f.write("a")
+        self.old = (server.REPO, server.OPS)
+        server.REPO, server.OPS = r, server.Ops(r)
+        server._forget_snapshot()
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.httpd.server_port}"
+        self.repo = r
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        server.REPO, server.OPS = self.old
+        server._forget_snapshot()
+        self.tmp.cleanup()
+
+    def post(self, body, headers):
+        import json
+        import urllib.error
+        import urllib.request
+        req = urllib.request.Request(self.base + "/api/delete", data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", **headers})
+        try:
+            with urllib.request.urlopen(req) as resp:
+                return resp.status
+        except urllib.error.HTTPError as exc:
+            return exc.code
+
+    def test_without_header_refused(self):
+        self.assertEqual(self.post({"paths": ["a.txt"]}, {}), 403)
+        self.assertTrue(os.path.exists(os.path.join(self.repo, "a.txt")))
+
+    def test_foreign_origin_refused(self):
+        code = self.post({"paths": ["a.txt"]}, {"X-Files-Action": "1", "Origin": "https://evil.example"})
+        self.assertEqual(code, 403)
+        self.assertTrue(os.path.exists(os.path.join(self.repo, "a.txt")))
+
+    def test_same_site_allowed(self):
+        code = self.post({"paths": ["a.txt"]}, {"X-Files-Action": "1", "Origin": "https://127.0.0.1:8088"})
+        self.assertEqual(code, 200)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "a.txt")))
