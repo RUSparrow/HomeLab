@@ -61,3 +61,6 @@ web/gateway/certs/
 
 # Корзина сайта «Файлы проекта» (30 дней)
 .trash/
+
+# Модели Ollama (гигабайты)
+tools/ollama/models/

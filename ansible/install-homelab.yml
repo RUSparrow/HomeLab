@@ -305,6 +305,11 @@
           register: compose_up
           changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr"
 
+        - name: Модель для подсказок кода (Ollama, ~1 ГБ)
+          ansible.builtin.command:
+            cmd: docker exec ollama ollama pull qwen2.5-coder:1.5b-base
+            creates: "{{ homelab_path }}/tools/ollama/models/models/manifests/registry.ollama.ai/library/qwen2.5-coder/1.5b-base"
+
         - name: Только подготовить (ClamAV запускает таймер, Minecraft — вручную)
           ansible.builtin.command:
             cmd: docker compose create --build

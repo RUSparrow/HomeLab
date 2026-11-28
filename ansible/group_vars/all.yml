@@ -35,6 +35,7 @@ compose_projects:
   - monitoring/fail2ban-exporter
   - web/server-monitor
   - web/files               # сеть Server Monitor — после него
+  - tools/ollama            # локальный ИИ для подсказок кода на :8088
   - web/textcheck
   - web/pricefinder
   - tools/autodealfinder

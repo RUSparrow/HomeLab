@@ -12,6 +12,7 @@ import posixpath
 import subprocess
 import threading
 import time
+import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
@@ -25,6 +26,10 @@ SNAPSHOT_TTL = 5  # секунд: чаще git не дёргаем
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
 TRASH_DAYS = 30
+# Подсказки кода — локальная модель в Ollama (tools/ollama). Контекст короткий: процессор слабый.
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
+AI_MODEL = os.environ.get("AI_MODEL", "qwen2.5-coder:1.5b-base")
+AI_PREFIX, AI_SUFFIX = 1500, 500
 MAX_HIGHLIGHT = 200 * 1024   # больше — показываем без подсветки, чтобы страница не тормозила
 LANGS = {  # расширение → язык highlight.js
     "py": "python", "js": "javascript", "mjs": "javascript", "cjs": "javascript", "ts": "typescript",
@@ -173,7 +178,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/style.css?v=6">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <header class="top">
   <a class="back" id="back" href="#">← Мониторинг</a>
@@ -279,9 +284,9 @@ def edit_body(path):
   <span class="bar__sel" id="edit-state">Ctrl+S — сохранить · Ctrl+F — найти</span></div>
 <textarea id="editor" data-path="{e(path)}" data-mtime="{os.path.getmtime(full)!r}" data-lang="{lang}" data-eol="{eol}"
   data-name="{e(posixpath.basename(path))}" spellcheck="false">{e(text)}</textarea>
-<link rel="stylesheet" href="/static/vendor/codemirror.bundle.css?v=5.65.21">
-<script src="/static/vendor/codemirror.min.js?v=5.65.21"></script>
-<script src="/static/edit.js?v=1"></script>"""
+<link rel="stylesheet" href="/static/vendor/codemirror.bundle.css?v=5.65.21b">
+<script src="/static/vendor/codemirror.min.js?v=5.65.21b"></script>
+<script src="/static/edit.js?v=2"></script>"""
 
 
 def file_body(snap, path):
@@ -394,6 +399,25 @@ class Handler(BaseHTTPRequestHandler):
         return self.not_found(snap)
 
 
+# ---------- подсказки кода ----------
+_ai_lock = threading.Lock()
+
+
+def complete(prefix, suffix):
+    """Дописать код с места курсора. Одна подсказка за раз: занято — пустой ответ, без очереди."""
+    if not _ai_lock.acquire(blocking=False):
+        return ""
+    try:
+        body = {"model": AI_MODEL, "prompt": prefix[-AI_PREFIX:], "suffix": suffix[:AI_SUFFIX], "stream": False,
+                "options": {"num_predict": 48, "temperature": 0.2, "num_ctx": 2048, "stop": ["\n\n"]}}
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/generate", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp).get("response", "")
+    finally:
+        _ai_lock.release()
+
+
 # ---------- изменения ----------
 OPS = Ops(REPO)
 
@@ -429,6 +453,11 @@ def _api(handler, action, data):
         return {"done": OPS.save(data.get("path", ""), str(data.get("content", "")).encode("utf-8"), data.get("mtime"))}
     if action == "newfile":
         return {"done": OPS.new_file(data.get("folder", ""), data.get("name", ""))}
+    if action == "complete":
+        try:
+            return {"text": complete(str(data.get("prefix", "")), str(data.get("suffix", "")))}
+        except OSError:
+            raise OpError("ИИ недоступен")
     if action == "restore":
         return {"done": OPS.restore(data.get("id", ""))}
     if action == "purge":
@@ -448,7 +477,8 @@ def _handle_change(handler, run):
         result, code = {"error": str(exc)}, 400
     except (OSError, ValueError) as exc:
         result, code = {"error": f"Не получилось: {exc}"}, 500
-    _forget_snapshot()
+    if not (isinstance(result, dict) and "text" in result):   # подсказка ничего не меняет
+        _forget_snapshot()
     handler.send(code, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
 
 

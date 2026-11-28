@@ -147,3 +147,48 @@ class LanguageTest(unittest.TestCase):
         }
         for path, lang in cases.items():
             self.assertEqual(server.language_for(path), lang, path)
+
+
+class CompleteTest(unittest.TestCase):
+    """Подсказка кода: в Ollama уходит хвост до курсора и кусок после, ответ возвращается как есть."""
+
+    def setUp(self):
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen = self.seen = []
+
+        class Fake(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                body = json.dumps({"response": "return 42"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.old = server.OLLAMA_URL
+        server.OLLAMA_URL = f"http://127.0.0.1:{self.httpd.server_port}"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        server.OLLAMA_URL = self.old
+
+    def test_complete(self):
+        text = server.complete("x" * 5000 + "def f():\n    ", "\nprint(f())" + "y" * 5000)
+        self.assertEqual(text, "return 42")
+        sent = self.seen[0]
+        self.assertTrue(sent["prompt"].endswith("def f():\n    "))
+        self.assertLessEqual(len(sent["prompt"]), server.AI_PREFIX)
+        self.assertTrue(sent["suffix"].startswith("\nprint(f())"))
+        self.assertLessEqual(len(sent["suffix"]), server.AI_SUFFIX)
+        self.assertFalse(sent["stream"])
+
+    def test_busy_returns_empty(self):
+        with server._ai_lock:
+            self.assertEqual(server.complete("a", "b"), "")
