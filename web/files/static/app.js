@@ -125,6 +125,15 @@
       if (name) run("mkdir", { folder, name }, `Папка «${name}» создана`);
     },
     upload() { $("#upload-input")?.click(); },
+    edit(rs) { location.href = `/edit/${encodeURI(rs[0].dataset.path)}`; },
+    async newfile() {
+      const name = await dialog({ title: "Новый файл", input: "новый.txt", okText: "Создать" });
+      if (!name) return;
+      try {
+        const { done } = await api("newfile", { folder, name });
+        location.href = `/edit/${encodeURI(done)}`;            // сразу в редактор
+      } catch (err) { toast(err.message, "error"); }
+    },
   };
 
   // ---------- сортировка ----------
@@ -217,6 +226,7 @@
     const hasFile = menuRows.some((r) => r.dataset.kind === "file");
     showMenu(x, y, [
       ...(one ? [{ act: "open", text: "Открыть", key: "Enter" }] : []),
+      ...(one && hasFile ? [{ act: "edit", text: "Редактировать" }] : []),
       ...(hasFile ? [{ act: "download", text: "Скачать" }] : []),
       "-",
       ...(one ? [{ act: "rename", text: "Переименовать", key: "F2" }] : []),
@@ -226,7 +236,7 @@
   }
   function areaMenu(x, y) {
     menuRows = [];
-    showMenu(x, y, [{ act: "upload", text: "Загрузить файлы…" }, { act: "mkdir", text: "Новая папка" }]);
+    showMenu(x, y, [{ act: "upload", text: "Загрузить файлы…" }, { act: "newfile", text: "Новый файл" }, { act: "mkdir", text: "Новая папка" }]);
   }
   if (list) {
     document.addEventListener("contextmenu", (e) => {
@@ -267,6 +277,7 @@
   // ---------- кнопки панели ----------
   $("#upload-btn")?.addEventListener("click", actions.upload);
   $("#mkdir-btn")?.addEventListener("click", actions.mkdir);
+  $("#newfile-btn")?.addEventListener("click", actions.newfile);
 
   // ---------- загрузка ----------
   function uploadOne(file) {

@@ -141,3 +141,35 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
 .hljs-deletion { color: #ce9178; background: rgba(255, 0, 0, 0.12); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
+
+/* ---------- редактор (CodeMirror, тема в цветах VS Code Dark+) ---------- */
+.meta .edit-link { color: var(--accent); font-weight: 500; }
+#edit-state[data-kind="dirty"] { color: var(--accent); }
+#edit-state[data-kind="ok"] { color: var(--new); }
+#edit-state[data-kind="error"] { color: var(--del); }
+.CodeMirror { border: 1px solid var(--border); border-radius: 12px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.86rem; line-height: 1.55; }
+.cm-s-vscode.CodeMirror { background: #1e1e1e; color: #d4d4d4; }
+.cm-s-vscode .CodeMirror-gutters { background: #1e1e1e; border-right: 1px solid var(--border); }
+.cm-s-vscode .CodeMirror-linenumber { color: #6e7681; }
+.cm-s-vscode .CodeMirror-cursor { border-left: 2px solid #aeafad; }
+.cm-s-vscode .CodeMirror-activeline-background { background: rgba(255, 255, 255, 0.04); }
+.cm-s-vscode .CodeMirror-activeline-gutter .CodeMirror-linenumber { color: #c6c6c6; }
+.cm-s-vscode .CodeMirror-selected, .cm-s-vscode .CodeMirror-focused .CodeMirror-selected { background: #264f78; }
+.cm-s-vscode .CodeMirror-matchingbracket { color: inherit !important; outline: 1px solid #888; }
+.cm-s-vscode .cm-keyword { color: #569cd6; }
+.cm-s-vscode .cm-def { color: #dcdcaa; }
+.cm-s-vscode .cm-variable { color: #9cdcfe; }
+.cm-s-vscode .cm-variable-2, .cm-s-vscode .cm-variable-3, .cm-s-vscode .cm-type { color: #4ec9b0; }
+.cm-s-vscode .cm-property, .cm-s-vscode .cm-attribute { color: #9cdcfe; }
+.cm-s-vscode .cm-operator { color: #d4d4d4; }
+.cm-s-vscode .cm-string, .cm-s-vscode .cm-string-2 { color: #ce9178; }
+.cm-s-vscode .cm-number { color: #b5cea8; }
+.cm-s-vscode .cm-atom, .cm-s-vscode .cm-builtin { color: #4ec9b0; }
+.cm-s-vscode .cm-comment { color: #6a9955; }
+.cm-s-vscode .cm-meta, .cm-s-vscode .cm-qualifier { color: #c586c0; }
+.cm-s-vscode .cm-tag { color: #569cd6; }
+.cm-s-vscode .cm-header { color: #569cd6; font-weight: 600; }
+.cm-s-vscode .cm-link, .cm-s-vscode .cm-url { color: #d16969; }
+.cm-s-vscode .cm-error { color: #f44747; }
+.CodeMirror-dialog { background: #252526; color: var(--text); }
+.CodeMirror-dialog input { color: var(--text); font-family: inherit; }

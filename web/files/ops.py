@@ -180,6 +180,35 @@ class Ops:
         os.mkdir(self._full(target))
         return target
 
+    # ---------- правка ----------
+    def save(self, path, data, expected_mtime):
+        """Записать текст в существующий файл. expected_mtime — время файла, когда его открыли:
+        если с тех пор файл поменяли (Claude, git), не затираем чужие правки."""
+        rel = self._existing(path)
+        full = self._full(rel)
+        if not os.path.isfile(full):
+            raise OpError("Редактировать можно только файл")
+        if expected_mtime is not None and abs(os.path.getmtime(full) - float(expected_mtime)) > 0.001:
+            raise OpError("Файл изменился с момента открытия — откройте его заново, чтобы не затереть чужие правки")
+        tmp = f"{full}.saving-{uuid.uuid4().hex[:6]}"
+        try:
+            with open(tmp, "wb") as f:
+                f.write(data)
+            shutil.copymode(full, tmp)          # права (в т.ч. «исполняемый») как были
+            os.replace(tmp, full)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        return {"path": rel, "mtime": os.path.getmtime(full)}
+
+    def new_file(self, folder, name):
+        parent = self._folder(folder)
+        target = self._target(parent, _check_name(name))
+        if os.path.lexists(self._full(target)):
+            raise OpError(f"«{name}» уже есть в этой папке")
+        open(self._full(target), "x").close()
+        return target
+
     # ---------- загрузка ----------
     def upload(self, folder, name, stream, length):
         """Записать поток в папку. При совпадении имени — «имя (1).ext». Возвращает итоговое имя."""

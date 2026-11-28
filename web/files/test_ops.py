@@ -132,6 +132,40 @@ class OpsTest(unittest.TestCase):
         self.assertFalse(self.exists("big.bin"))
 
 
+class EditTest(OpsTest):
+    def test_save_text(self):
+        mtime = os.path.getmtime(os.path.join(self.r, "a.txt"))
+        self.ops.save("a.txt", "новый текст\n".encode(), mtime)
+        with open(os.path.join(self.r, "a.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "новый текст\n")
+
+    def test_save_keeps_exec_bit(self):
+        full = os.path.join(self.r, "svc/app.py")
+        os.chmod(full, 0o755)
+        self.ops.save("svc/app.py", b"print(1)\n", os.path.getmtime(full))
+        self.assertEqual(os.stat(full).st_mode & 0o777, 0o755)
+
+    def test_save_conflict(self):
+        full = os.path.join(self.r, "a.txt")
+        old = os.path.getmtime(full)
+        os.utime(full, (old + 5, old + 5))           # кто-то поменял файл после открытия
+        with self.assertRaisesRegex(ops.OpError, "изменился"):
+            self.ops.save("a.txt", b"x", old)
+
+    def test_save_hidden_or_folder_refused(self):
+        for path in ("svc/.env", "docs", "nope.txt"):
+            with self.assertRaises(ops.OpError, msg=path):
+                self.ops.save(path, b"x", None)
+
+    def test_new_file(self):
+        self.assertEqual(self.ops.new_file("docs", "note.md"), "docs/note.md")
+        self.assertEqual(os.path.getsize(os.path.join(self.r, "docs/note.md")), 0)
+        with self.assertRaisesRegex(ops.OpError, "уже есть"):
+            self.ops.new_file("docs", "note.md")
+        with self.assertRaises(ops.OpError):
+            self.ops.new_file("", ".env")
+
+
 class ListingTest(unittest.TestCase):
     def test_folder_mtime_and_size(self):
         with tempfile.TemporaryDirectory() as r:

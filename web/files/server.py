@@ -173,7 +173,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="stylesheet" href="/static/style.css?v=5">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <header class="top">
   <a class="back" id="back" href="#">← Мониторинг</a>
@@ -184,7 +184,7 @@ def page(title, path, body, snap, folder=None):
 <main>{body}</main>
 <p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней.</p>
 <script>document.getElementById("back").href = location.protocol + "//" + location.hostname + ":8080";</script>
-<script src="/static/app.js?v=1"></script>
+<script src="/static/app.js?v=2"></script>
 </body></html>"""
 
 
@@ -217,6 +217,7 @@ def dir_body(snap, folder, trash_count):
                    for k, t, c in (("name", "Имя", ""), ("type", "Тип", "type"), ("size", "Размер", "num"), ("mtime", "Изменён", "num")))
     return f"""<div class="bar">{up}
   <button type="button" class="btn btn--accent" id="upload-btn">Загрузить</button>
+  <button type="button" class="btn" id="newfile-btn">Новый файл</button>
   <button type="button" class="btn" id="mkdir-btn">Новая папка</button>
   <span class="bar__sel" id="sel-info"></span>{trash}
   <input type="file" id="upload-input" multiple hidden>
@@ -249,6 +250,40 @@ def language_for(path):
     return LANGS.get(ext, "")
 
 
+def editable(full):
+    """Текстовый файл не больше MAX_PREVIEW — можно править в браузере."""
+    if not os.path.isfile(full) or os.path.getsize(full) > MAX_PREVIEW:
+        return False
+    with open(full, "rb") as f:
+        head = f.read(4096)
+    if b"\0" in head:
+        return False
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return exc.start > len(head) - 4   # оборвали посреди символа — это нормально
+    return True
+
+
+def edit_body(path):
+    full = os.path.join(REPO, path)
+    if not editable(full):
+        return '<p class="empty">Этот файл нельзя править в браузере: он двоичный или больше 512 КБ.</p>'
+    with open(full, "rb") as f:
+        data = f.read()
+    text = data.decode("utf-8", "replace")
+    eol = "crlf" if b"\r\n" in data else "lf"
+    lang = language_for(path)
+    return f"""<div class="bar"><a class="btn" href="/view/{quote(path)}">← Закрыть</a>
+  <button type="button" class="btn btn--accent" id="save">Сохранить</button>
+  <span class="bar__sel" id="edit-state">Ctrl+S — сохранить · Ctrl+F — найти</span></div>
+<textarea id="editor" data-path="{e(path)}" data-mtime="{os.path.getmtime(full)!r}" data-lang="{lang}" data-eol="{eol}"
+  data-name="{e(posixpath.basename(path))}" spellcheck="false">{e(text)}</textarea>
+<link rel="stylesheet" href="/static/vendor/codemirror.bundle.css?v=5.65.21">
+<script src="/static/vendor/codemirror.min.js?v=5.65.21"></script>
+<script src="/static/edit.js?v=1"></script>"""
+
+
 def file_body(snap, path):
     full = os.path.join(REPO, path)
     if not os.path.exists(full):
@@ -257,7 +292,8 @@ def file_body(snap, path):
     ext = posixpath.splitext(path)[1].lower()
     mark = snap.marks.get(path, "")
     meta = (f'<p class="meta">{human_size(st.st_size)} · изменён {when(st.st_mtime)}'
-            f'{" · <b>" + e(mark) + "</b>" if mark else ""} · <a href="/raw/{quote(path)}" download>скачать</a></p>')
+            f'{" · <b>" + e(mark) + "</b>" if mark else ""} · <a href="/raw/{quote(path)}" download>скачать</a>'
+            f'{f" · <a class=edit-link href=/edit/{quote(path)}>редактировать</a>" if editable(full) else ""}</p>')
     if ext in IMAGES:
         return meta + f'<div class="image"><img src="/raw/{quote(path)}" alt="{e(path)}"></div>'
     if st.st_size > MAX_PREVIEW:
@@ -320,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             snap = snapshot()
         except subprocess.CalledProcessError:
             return self.send(500, "git недоступен", "text/plain; charset=utf-8")
-        for prefix in ("/browse/", "/view/", "/raw/", "/"):
+        for prefix in ("/browse/", "/view/", "/edit/", "/raw/", "/"):
             if url.startswith(prefix):
                 path = clean_path(url[len(prefix):])
                 break
@@ -336,6 +372,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.not_found(snap)
             body = dir_body(snap, path, len(OPS.trash_list()))
             return self.send(200, page(path or "HomeLab", path, body, snap, folder=path))
+        if url.startswith("/edit/"):
+            if not snap.visible(path):
+                return self.not_found(snap)
+            return self.send(200, page(f"✎ {posixpath.basename(path)}", path, edit_body(path), snap))
         if url.startswith("/view/"):
             if not snap.visible(path):
                 return self.not_found(snap)
@@ -385,6 +425,10 @@ def _api(handler, action, data):
         return {"done": OPS.rename(data.get("path", ""), data.get("name", ""))}
     if action == "mkdir":
         return {"done": OPS.mkdir(data.get("folder", ""), data.get("name", ""))}
+    if action == "save":
+        return {"done": OPS.save(data.get("path", ""), str(data.get("content", "")).encode("utf-8"), data.get("mtime"))}
+    if action == "newfile":
+        return {"done": OPS.new_file(data.get("folder", ""), data.get("name", ""))}
     if action == "restore":
         return {"done": OPS.restore(data.get("id", ""))}
     if action == "purge":
@@ -413,7 +457,7 @@ def do_POST(self):
     if not url.startswith("/api/"):
         return self.send(404, "нет", "text/plain")
     length = int(self.headers.get("Content-Length") or 0)
-    if length > 1024 * 1024:
+    if length > 4 * MAX_PREVIEW:   # правка файла до 512 КБ (в JSON русский текст раздувается)
         return self.send(413, "слишком большой запрос", "text/plain; charset=utf-8")
     raw = self.rfile.read(length) if length else b"{}"
 
