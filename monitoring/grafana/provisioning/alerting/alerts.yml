@@ -32,13 +32,13 @@ groups:
       - uid: cpu-hot
         title: Процессор горячий
         condition: C
-        for: 5m
+        for: 0s
         data:
           - refId: A
             datasourceUid: dfx33msjmzjlsa
-            relativeTimeRange: { from: 300, to: 0 }
+            relativeTimeRange: { from: 600, to: 0 }
             model:
-              expr: max(node_hwmon_temp_celsius{chip="platform_coretemp_0"})
+              expr: avg(avg_over_time(node_hwmon_temp_celsius{chip="platform_coretemp_0"}[10m]))
               instant: true
           - refId: C
             datasourceUid: __expr__
@@ -46,11 +46,11 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: { type: gt, params: [80] }
+                - evaluator: { type: gt, params: [50] }
         noDataState: OK
         execErrState: OK
         annotations:
-          summary: 'Процессор {{ humanize $values.A.Value }}°C (порог 80°C)'
+          summary: 'Процессор в среднем {{ humanize $values.A.Value }}°C за 10 минут (порог 50°C)'
 
       - uid: disk-hot
         title: Диск горячий
