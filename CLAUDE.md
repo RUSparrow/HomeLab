@@ -21,7 +21,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 
 ## Карта проекта (читать в начале каждой сессии)
 
-Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org:<порт> (имя указывает на LAN-адрес). Claude — единственный, кто его ведёт: git — источник правды,
+Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
 каждое изменение коммитится и пушится. Пользователь пишет по-русски и часто с телефона.
 
 | Папка | Что там | Где смотреть |

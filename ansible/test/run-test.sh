@@ -50,7 +50,7 @@ docker exec $NAME bash -c '
 for s in docker plexmediaserver postgresql fail2ban fail2ban-detail-exporter smbd clamav-nightly.timer; do
   printf "  %-26s %s\n" $s $(systemctl is-active $s); done
 echo "  не работают: $(docker ps -a --format "{{.Names}}:{{.Status}}" | grep -vE ":Up|:Created" | grep -v autodealfinder || echo нет)"
-printf "  сайты (https):"; for p in 8080 8081 8082 8083 8084 8085 8086 8087 8088; do
+printf "  сайты (https):"; for p in 443 8080 8081 8082 8083 8084 8085 8086 8087 8088; do
   printf " %s=%s" $p $(curl -sk -o /dev/null -w "%{http_code}" --max-time 5 https://localhost:$p/); done; echo
 printf "  прочее:"; for p in 3000 9090 8384 32400; do
   printf " %s=%s" $p $(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:$p/); done; echo'

@@ -5,6 +5,8 @@ services:
     image: nginx:alpine
     container_name: websites
     ports:
+      - "80:80"       # http → https
+      - "443:443"     # короткие адреса /graph, /files … → порты сайтов
       - "8080:8080"
       - "8081:8081"
       - "8082:8082"
