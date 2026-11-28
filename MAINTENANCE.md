@@ -23,7 +23,7 @@ Git — источник правды: сервер должен собират�
 
 ## Новый сайт
 
-- [ ] `server` в `web/gateway/nginx.conf` и порт в `web/gateway/docker-compose.yml`.
+- [ ] `server` в `web/gateway/nginx.conf` (`listen <порт> ssl;` — HTTPS общий, из `tls.conf`) и порт в `web/gateway/docker-compose.yml`.
 - [ ] Порт и название в `SITES` (`web/server-monitor/backend/app/insights.py`).
 - [ ] Стиль — палитра Amnezia (графит + янтарь).
 

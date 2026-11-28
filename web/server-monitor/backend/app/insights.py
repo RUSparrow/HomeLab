@@ -454,7 +454,7 @@ def websites() -> dict:
     for port, name in SITES:
         try:
             start = time.monotonic()
-            status, body = _get(f"http://{HOST}:{port}/", timeout=3)
+            status, body = _get(f"https://{HOST}:{port}/", timeout=3)
             ms = (time.monotonic() - start) * 1000
             ok = status < 400
             title = re.search(r"<title>([^<]*)</title>", body)

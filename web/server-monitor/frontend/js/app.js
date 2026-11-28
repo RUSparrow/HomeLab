@@ -879,7 +879,6 @@ startPolling();
 
 /* ---------- Графики Grafana (встроенные дашборды) ---------- */
 
-const GRAFANA_PORT = 3000;
 // Высота дашборда на широком экране; на телефоне Grafana ставит панели
 // в одну колонку, поэтому там окно фиксированной высоты с прокруткой.
 const DASHBOARDS = {
@@ -897,7 +896,8 @@ function grafanaUrl(dash, embed) {
   let range = state.range;
   if (cfg.minRange && RANGE_ORDER.indexOf(range) < RANGE_ORDER.indexOf(cfg.minRange)) range = cfg.minRange;
   if (cfg.maxRange && RANGE_ORDER.indexOf(range) > RANGE_ORDER.indexOf(cfg.maxRange)) range = cfg.maxRange;
-  const base = `${location.protocol}//${location.hostname}:${GRAFANA_PORT}/d/${cfg.uid}`;
+  // Grafana идёт через шлюз по тому же адресу, что и панель (HTTPS без смешанного содержимого)
+  const base = `${location.origin}/grafana/d/${cfg.uid}`;
   const params = new URLSearchParams({ from: `now-${range}`, to: "now", theme: "dark" });
   if (embed) params.set("kiosk", "");
   return `${base}?${params.toString().replace("kiosk=", "kiosk")}`;

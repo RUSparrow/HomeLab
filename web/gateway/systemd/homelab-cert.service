@@ -1,0 +1,9 @@
+[Unit]
+Description=HomeLab: сертификат Let's Encrypt для сайтов шлюза
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sparrow
+ExecStart=/home/sparrow/HomeLab/web/gateway/renew-cert.sh

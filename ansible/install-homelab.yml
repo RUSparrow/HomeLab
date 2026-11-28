@@ -279,6 +279,24 @@
             state: directory
             mode: "0777"
 
+        # До шлюза: без сертификата nginx не стартует (нет токена — будет временный самоподписанный)
+        - name: Таймер сертификата сайтов (Let's Encrypt через DuckDNS)
+          ansible.builtin.copy:
+            src: "{{ homelab_path }}/web/gateway/systemd/{{ item }}"
+            dest: "/etc/systemd/system/{{ item }}"
+            mode: "0644"
+          loop: [homelab-cert.service, homelab-cert.timer]
+          notify: reload systemd
+
+        - name: Сертификат сайтов — выпустить, если его ещё нет
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.command:
+            cmd: "{{ homelab_path }}/web/gateway/renew-cert.sh"
+            creates: "{{ homelab_path }}/web/gateway/certs/homelab.crt"
+
+        - name: Таймер сертификата включён
+          ansible.builtin.systemd: { name: homelab-cert.timer, enabled: true, state: started, daemon_reload: true }
+
         - name: Запуск по порядку (веб-шлюз — последним)
           ansible.builtin.command:
             cmd: docker compose up -d --build

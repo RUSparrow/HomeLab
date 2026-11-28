@@ -41,6 +41,7 @@
     { "from": "gateway", "to": "cargo", "what": "страницы грузоперевозок" },
     { "from": "gateway", "to": "graph", "what": "страница графа" },
     { "from": "gateway", "to": "files", "what": "просмотр файлов" },
+    { "from": "gateway", "to": "grafana", "what": "графики в панели (/grafana/)" },
     { "from": "docker", "to": "server-monitor", "what": "состояние контейнеров" },
     { "from": "server-monitor", "to": "deploy-agent", "what": "команда обновить" },
     { "from": "deploy-agent", "to": "docker", "what": "пересоздать контейнер" },

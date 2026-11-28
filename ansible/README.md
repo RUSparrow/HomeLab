@@ -39,6 +39,13 @@ ansible-playbook install-homelab.yml -K
 4. **Plex** — привязать к аккаунту, библиотеку восстановить из бэкапа `/var/lib/plexmediaserver`.
 5. **Данные из бэкапа** — мир Minecraft, Syncthing, база PriceFinder (по желанию: она пересобирается поиском).
 
+## HTTPS сайтов
+
+Сайты 8080–8088 работают по HTTPS с сертификатом Let's Encrypt на имя из `web/gateway/tls.conf`
+(DuckDNS-имя, указывающее на LAN-адрес). Выпускает и продлевает `web/gateway/renew-cert.sh`
+(DNS-проверка через токен DuckDNS, порты наружу не нужны) по таймеру `homelab-cert.timer`.
+Без токена ставится временный самоподписанный сертификат — шлюз стартует, браузер предупредит.
+
 ## Частичный запуск
 
 Теги: `base`, `docker`, `plex`, `storage`, `samba`, `security`, `postgres`, `clamav`, `apps`, `user`.

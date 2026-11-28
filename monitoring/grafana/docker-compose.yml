@@ -11,6 +11,10 @@ services:
       # Графики встраиваются в Server Monitor (iframe); смотреть их
       # можно без входа — сайт доступен только из домашней сети.
       GF_SECURITY_ALLOW_EMBEDDING: "true"
+      # Панель встраивает Grafana через шлюз по HTTPS: https://<имя>:8080/grafana/
+      # Имя — как в web/gateway/tls.conf. Прямой заход на :3000 перенаправит туда же.
+      GF_SERVER_ROOT_URL: "https://spalab.duckdns.org:8080/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_ANONYMOUS_ORG_NAME: Main Org.
