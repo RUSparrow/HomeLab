@@ -5,18 +5,12 @@ const resultsCount = document.getElementById("results-count");
 const emptyState = document.getElementById("empty-state");
 const offers = document.getElementById("offers");
 const searchButton = searchForm.querySelector('button[type="submit"]');
-const monitorLink = document.getElementById("monitor-link");
-
 let currentSearch = 0;
 
-const textcheckLink = document.getElementById("textcheck-link");
-if (textcheckLink) {
-  textcheckLink.href = `${window.location.protocol}//${window.location.hostname}:8084`;
-}
-
-if (monitorLink) {
-  monitorLink.href = `${window.location.protocol}//${window.location.hostname}:8080`;
-}
+// Общая навигация по сайтам HomeLab
+document.querySelectorAll(".lab-nav a:not([aria-current])").forEach((a) => {
+  a.href = `${location.protocol}//${location.hostname}:${a.dataset.port}${a.dataset.path || "/"}`;
+});
 
 document.querySelectorAll("[data-query]").forEach((button) => {
   button.addEventListener("click", () => {

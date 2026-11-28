@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/css/style.css?v=12">
+  <link rel="stylesheet" href="/css/style.css?v=13">
 </head>
 <body>
   <header class="header">
@@ -20,12 +20,7 @@
         <span>PriceFinder</span>
       </a>
 
-      <div class="nav__links">
-        <a class="nav__back" id="textcheck-link" href="/">Проверка текста</a>
-      <a class="nav__back" id="monitor-link" href="/">
-        Server Monitor
-      </a>
-      </div>
+      <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082" href="/" aria-current="page">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
     </nav>
   </header>
 
@@ -122,6 +117,6 @@
     </div>
   </footer>
 
-  <script src="/js/main.js?v=11"></script>
+  <script src="/js/main.js?v=12"></script>
 </body>
 </html>

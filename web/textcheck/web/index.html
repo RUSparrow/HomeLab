@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/css/style.css?v=3">
+  <link rel="stylesheet" href="/css/style.css?v=4">
 </head>
 <body>
   <header class="header">
@@ -21,10 +21,7 @@
         </span>
         <span>Проверка текста</span>
       </a>
-      <div class="nav__links">
-        <a class="nav__link" id="pf-link" href="#">PriceFinder</a>
-        <a class="nav__link" id="monitor-link" href="#">Server Monitor</a>
-      </div>
+      <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084" href="/" aria-current="page">Текст</a><a data-port="8088">Файлы</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
     </nav>
   </header>
 
@@ -98,6 +95,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/js/aimarks.js?v=1"></script>
-  <script src="/js/app.js?v=2"></script>
+  <script src="/js/app.js?v=3"></script>
 </body>
 </html>

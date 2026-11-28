@@ -403,9 +403,10 @@ $("filters").addEventListener("change", (e) => {
 });
 
 // ---------- Старт ----------
-const host = `${location.protocol}//${location.hostname}`;
-$("monitor-link").href = `${host}:8080`;
-$("pf-link").href = `${host}:8082`;
+// Общая навигация по сайтам HomeLab
+document.querySelectorAll(".lab-nav a:not([aria-current])").forEach((a) => {
+  a.href = `${location.protocol}//${location.hostname}:${a.dataset.port}${a.dataset.path || "/"}`;
+});
 
 text = input.value = store.get("tc-draft", "");
 autosize();

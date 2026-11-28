@@ -222,7 +222,7 @@ function cpuName(model) {
 
 function renderSystem(data) {
   const cpu = data.cpu || {};
-  setText($("cpu-value"), `${fmtNumber(cpu.percent)} %`);
+  patch($("cpu-value"), `${fmtNumber(cpu.percent)}<small>%</small>`);
   $("cpu-bar").style.width = `${cpu.percent}%`;
   setLevel($("card-cpu"), level(cpu.percent, 70, 90));
   setSpark($("cpu-spark"), renderSpark($("cpu-spark"), seriesWithNow("cpu", cpu.percent)));
@@ -230,7 +230,7 @@ function renderSystem(data) {
   patch($("cpu-meta"), `${esc(cpuName(cpu.model))} · ${cpu.physical_cores || "?"} ядра / ${cpu.cores} потоков<br>${statsLine("cpu", " %")}${load ? `<br>Load avg: ${load}` : ""}`);
 
   const mem = data.memory || {};
-  setText($("ram-value"), `${fmtNumber(mem.percent)} %`);
+  patch($("ram-value"), `${fmtNumber(mem.percent)}<small>%</small>`);
   $("ram-bar").style.width = `${mem.percent}%`;
   setLevel($("card-ram"), level(mem.percent, 75, 90));
   setSpark($("ram-spark"), renderSpark($("ram-spark"), seriesWithNow("ram", mem.percent)));
@@ -238,7 +238,7 @@ function renderSystem(data) {
 
   const temp = data.temperature;
   if (temp) {
-    setText($("temp-value"), `${fmtNumber(temp.celsius)} °C`);
+    patch($("temp-value"), `${fmtNumber(temp.celsius)}<small>°C</small>`);
     $("temp-bar").style.width = `${Math.min(temp.celsius, 100)}%`;
     setLevel($("card-temp"), level(temp.celsius, 70, 85));
     setSpark($("temp-spark"), renderSpark($("temp-spark"), seriesWithNow("temp", temp.celsius), 20, 100));
@@ -324,7 +324,7 @@ function renderDisks(data) {
           <span class="card__label">${esc(disk.title)}</span>
           <span class="card__tag" title="Устройство">${esc(disk.device)}</span>
         </div>
-        <div class="card__value">${fmtNumber(disk.percent)} %</div>
+        <div class="card__value">${fmtNumber(disk.percent)}<small>%</small></div>
         <div class="bar"><div class="bar__fill" style="width:${Number(disk.percent) || 0}%"></div></div>
         <p class="card__meta">Свободно <b>${fmtBytes(disk.free)}</b> из ${fmtBytes(disk.total)}<br>${esc(disk.model)}${nominal}</p>
         <div class="card__stats">${health}${facts ? `<span>${facts}</span>` : ""}</div>
@@ -612,13 +612,21 @@ function renderDocker(data) {
   // Сводка: «требуют внимания» — сбой контейнера или проблема по сведениям сервиса.
   const insightsBy = new Map(stacks.map((s) => [stackKey(s), stackInsight(s, data)]));
   let running = 0, idle = 0, stopped = 0, attention = 0;
+  const issues = [];
   for (const s of stacks) {
     const ins = insightsBy.get(stackKey(s));
     if (s.status === "running") running += 1;
     else if (s.status === "stopped" && ins?.expected_stopped) idle += 1;
     else if (s.status === "stopped") stopped += 1;
-    if (["mixed", "unhealthy"].includes(s.status) || ["bad", "warn"].includes(ins?.level)) attention += 1;
+    if (["mixed", "unhealthy"].includes(s.status) || ["bad", "warn"].includes(ins?.level)) {
+      attention += 1;
+      issues.push({
+        text: `${s.name}: ${ins?.summary && ins.level !== "ok" ? ins.summary : "контейнер работает не полностью"}`,
+        bad: s.status === "unhealthy" || ins?.level === "bad",
+      });
+    }
   }
+  state.docker = { running, total: stacks.length, issues };
   patch($("docker-summary"), [
     `<span class="chip chip--ok">${running} ${plural(running, ["работает", "работают", "работают"])}</span>`,
     idle ? `<span class="chip chip--off" title="Выключены намеренно или запускаются по расписанию">${idle} в ожидании</span>` : "",
@@ -700,6 +708,48 @@ function fmtAgoShort(sec) {
 
 setInterval(() => { if (!document.hidden) renderConnText(); }, 1000);
 
+/* ---------- Сводка «всё ли в порядке» ---------- */
+// Сработавшие оповещения Grafana (правила в monitoring/grafana/provisioning/alerting).
+async function fetchAlerts() {
+  try {
+    const res = await fetch("/grafana/api/prometheus/grafana/api/v1/rules", { cache: "no-store" });
+    const groups = (await res.json()).data?.groups || [];
+    state.alerts = groups.flatMap((g) => g.rules || []).filter((r) => r.state === "firing").map((r) => r.name);
+  } catch {
+    state.alerts = null;
+  }
+  if (lastData) renderPulse(lastData);
+}
+
+function renderPulse(data) {
+  const disks = [data.disk && data.disk.total ? { ...data.disk, mount: "/" } : null, ...(data.storage_disks || [])].filter(Boolean);
+  const fullest = disks.reduce((a, d) => (!a || d.percent > a.percent ? d : a), null);
+  const temp = data.temperature?.celsius;
+  const docker = state.docker || { running: 0, total: 0, issues: [] };
+  const alerts = state.alerts;
+
+  const issues = [
+    ...(alerts || []).map((name) => ({ text: `Grafana: ${name}`, bad: true })),
+    ...(fullest && fullest.percent >= 90 ? [{ text: `Диск ${fullest.mount} заполнен на ${fmtNumber(fullest.percent)} %`, bad: fullest.percent >= 95 }] : []),
+    ...docker.issues,
+  ];
+  const bad = issues.some((i) => i.bad);
+  const n = issues.length;
+  const pulse = $("pulse");
+  pulse.hidden = false;
+  pulse.className = `pulse pulse--${bad ? "bad" : n ? "warn" : "ok"}`;
+  setText($("pulse-title"), bad ? "Есть проблема" : n ? `Работает, но есть ${n} ${plural(n, ["вопрос", "вопроса", "вопросов"])}` : "Всё в порядке");
+  setText($("pulse-sub"), n ? issues.map((i) => i.text).join(" · ") : "Сервисы работают, оповещений нет");
+
+  const fact = (k, v) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+  patch($("pulse-facts"), [
+    temp != null ? fact("Процессор", `${Math.round(temp)} °C`) : "",
+    fullest ? fact("Самый полный диск", `${fmtNumber(fullest.percent)} % <small>${esc(fullest.mount)}</small>`) : "",
+    fact("Оповещения Grafana", alerts == null ? "н/д" : alerts.length ? String(alerts.length) : "нет"),
+    fact("Сервисы работают", `${docker.running} из ${docker.total}`),
+  ].join(""));
+}
+
 async function fetchMetrics() {
   if (state.inFlight) return;
   state.inFlight = true;
@@ -715,6 +765,7 @@ async function fetchMetrics() {
     renderSystem(data);
     renderDisks(data);
     renderDocker(data);
+    renderPulse(data);
     setConnection(true);
   } catch (err) {
     console.error("Metrics fetch error:", err);
@@ -864,10 +915,17 @@ $("update-project").addEventListener("click", async () => {
   }
 });
 
-$("pricefinder-link").href = `${location.protocol}//${location.hostname}:8082`;
-$("textcheck-link").href = `${location.protocol}//${location.hostname}:8084`;
-$("graph-link").href = `${location.protocol}//${location.hostname}:8083`;
-$("files-link").href = `${location.protocol}//${location.hostname}:8088`;
+document.querySelectorAll(".lab-nav a").forEach((a) => {
+  a.href = `${location.protocol}//${location.hostname}:${a.dataset.port}${a.dataset.path || "/"}`;
+});
+fetchAlerts();
+setInterval(() => { if (!document.hidden) fetchAlerts(); }, 60000);
+
+// На телефоне карточки системы короткие; нажатие раскрывает подробности.
+document.querySelector(".cards--system").addEventListener("click", (e) => {
+  if (e.target.closest("button, a")) return;
+  e.target.closest(".card")?.classList.toggle("is-open");
+});
 
 document.querySelectorAll(".range__btn[data-range]").forEach((btn) => {
   btn.addEventListener("click", () => setRange(btn.dataset.range));

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/css/style.css?v=37">
+  <link rel="stylesheet" href="/static/css/style.css?v=39">
 </head>
 <body class="is-loading">
   <div class="dashboard" id="dashboard">
@@ -19,18 +19,9 @@
         <p class="header__host" id="host-name">&nbsp;</p>
       </div>
       <div class="header__right">
-        <a class="icon-link" id="pricefinder-link" href="#" title="PriceFinder" aria-label="Открыть PriceFinder">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-        </a>
-        <a class="icon-link" id="textcheck-link" href="#" title="Проверка текста" aria-label="Открыть проверку текста">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14M4 12h8M4 17h6"></path><path d="m14 17 2.5 2.5L21 14"></path></svg>
-        </a>
-        <a class="icon-link" id="graph-link" href="#" title="Граф проекта" aria-label="Открыть граф проекта">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"></circle><circle cx="5" cy="18" r="2.2"></circle><circle cx="19" cy="18" r="2.2"></circle><path d="M11 7 6 16M13 7l5 9M7.2 18h9.6"></path></svg>
-        </a>
-        <a class="icon-link" id="files-link" href="#" title="Файлы проекта" aria-label="Открыть файлы проекта">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5h-8l-2-2.5h-5A1.5 1.5 0 0 0 3 6.5z"></path></svg>
-        </a>
+        <nav class="lab-nav" aria-label="Сайты HomeLab">
+          <a data-port="8080" aria-current="page">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/grafana/">Grafana</a>
+        </nav>
         <button class="btn btn--primary" id="update-project" type="button" title="git pull и пересборка панели">Обновить проект</button>
         <div class="conn" id="conn" role="status" aria-live="polite">
           <span class="conn__dot" aria-hidden="true"></span>
@@ -39,6 +30,11 @@
         </div>
       </div>
     </header>
+
+    <section class="pulse" id="pulse" aria-label="Сводка" aria-live="polite" hidden>
+      <div class="pulse__state"><span class="pulse__dot" aria-hidden="true"></span><div><b id="pulse-title"></b><span id="pulse-sub"></span></div></div>
+      <dl class="pulse__facts" id="pulse-facts"></dl>
+    </section>
 
     <section class="section" aria-labelledby="sys-title">
       <div class="section__head">
@@ -51,7 +47,7 @@
       </div>
       <div class="cards cards--system">
         <article class="card" id="card-cpu">
-          <div class="card__head"><span class="card__label">Процессор</span><span class="card__hint" data-range-label>1 ч</span></div>
+          <div class="card__head"><span class="card__label">Процессор</span></div>
           <div class="card__value" id="cpu-value">—</div>
           <svg class="spark" id="cpu-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="bar"><div class="bar__fill" id="cpu-bar"></div></div>
@@ -59,7 +55,7 @@
         </article>
 
         <article class="card" id="card-ram">
-          <div class="card__head"><span class="card__label">Память</span><span class="card__hint" data-range-label>1 ч</span></div>
+          <div class="card__head"><span class="card__label">Память</span></div>
           <div class="card__value" id="ram-value">—</div>
           <svg class="spark" id="ram-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="bar"><div class="bar__fill" id="ram-bar"></div></div>
@@ -67,7 +63,7 @@
         </article>
 
         <article class="card" id="card-temp">
-          <div class="card__head"><span class="card__label">Температура</span><span class="card__hint" data-range-label>1 ч</span></div>
+          <div class="card__head"><span class="card__label">Температура</span></div>
           <div class="card__value" id="temp-value">—</div>
           <svg class="spark" id="temp-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="bar"><div class="bar__fill" id="temp-bar"></div></div>
@@ -141,6 +137,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/js/app.js?v=39"></script>
+  <script src="/static/js/app.js?v=40"></script>
 </body>
 </html>
