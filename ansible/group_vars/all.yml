@@ -34,6 +34,7 @@ compose_projects:
   - monitoring/smartctl-exporter
   - monitoring/fail2ban-exporter
   - web/server-monitor
+  - web/files               # сеть Server Monitor — после него
   - web/textcheck
   - web/pricefinder
   - tools/autodealfinder

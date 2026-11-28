@@ -866,6 +866,8 @@ $("update-project").addEventListener("click", async () => {
 
 $("pricefinder-link").href = `${location.protocol}//${location.hostname}:8082`;
 $("textcheck-link").href = `${location.protocol}//${location.hostname}:8084`;
+$("graph-link").href = `${location.protocol}//${location.hostname}:8083`;
+$("files-link").href = `${location.protocol}//${location.hostname}:8088`;
 
 document.querySelectorAll(".range__btn[data-range]").forEach((btn) => {
   btn.addEventListener("click", () => setRange(btn.dataset.range));

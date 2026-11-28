@@ -26,11 +26,12 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 
 | Папка | Что там | Где смотреть |
 |---|---|---|
-| `web/gateway` | nginx: все сайты на портах 8080–8087 | `nginx.conf` |
+| `web/gateway` | nginx: все сайты на портах 8080–8088 | `nginx.conf` |
 | `web/server-monitor` | панель :8080 (FastAPI + JS), спидтест, экспорт в Prometheus | `backend/app/*.py`, `frontend/js/app.js` |
 | `web/business-card` | визитка :8081 (данные в `profile.json`, не в git) | |
 | `web/pricefinder` | поисковик цен :8082, API на 172.30.0.1:8003, база PostgreSQL на хосте | `bot.py`, `stores.py`, `api/main.py` |
 | `web/graph` | 3D-граф проекта :8083 | |
+| `web/files` | файлы проекта :8088 (без скрытого .gitignore, только чтение) | `server.py` |
 | `web/textcheck` | проверка текста :8084 (LanguageTool) | |
 | `web/cargo` | сайты грузоперевозок :8085–8087, общий 3D-планировщик | `shared/` |
 | `monitoring/` | Prometheus :9090, Grafana :3000, Loki, Alloy, экспортёры | дашборды: `grafana/dashboards/build.py` → JSON |

@@ -1,0 +1,24 @@
+name: files
+
+# Файлы проекта: что сейчас лежит в ~/HomeLab (без скрытого .gitignore). Только чтение.
+# Сайт отдаёт web-gateway на :8088.
+services:
+  files-browser:
+    build: .
+    container_name: files-browser
+    volumes:
+      - /home/sparrow/HomeLab:/repo:ro
+    environment:
+      - REPO_PATH=/repo
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+# Своей сети не заводим: шлюз уже подключён к сети Server Monitor
+networks:
+  default:
+    external: true
+    name: server-monitor_default

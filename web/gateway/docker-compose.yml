@@ -13,6 +13,7 @@ services:
       - "8085:8085"
       - "8086:8086"
       - "8087:8087"
+      - "8088:8088"
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro

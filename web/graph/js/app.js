@@ -14,6 +14,7 @@ const POLL_MS = 8000;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+$("back").href = `${location.protocol}//${location.hostname}:8080`;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- Проекты: по папке файла ----------
