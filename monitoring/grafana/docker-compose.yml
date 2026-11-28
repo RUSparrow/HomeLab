@@ -23,10 +23,12 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
+    env_file: .env
     volumes:
       - ./data:/var/lib/grafana
       - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./provisioning/alerting:/etc/grafana/provisioning/alerting:ro
       - ./dashboards:/var/lib/grafana-dashboards:ro
     networks:
       - monitoring

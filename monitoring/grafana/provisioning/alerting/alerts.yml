@@ -1,0 +1,99 @@
+apiVersion: 1
+
+# Оповещения приходят в Telegram: бот @sparrow_homelab_bot пишет в личку пользователю.
+contactPoints:
+  - orgId: 1
+    name: telegram
+    receivers:
+      - uid: telegram-me
+        type: telegram
+        settings:
+          bottoken: $GRAFANA_TELEGRAM_BOT_TOKEN
+          chatid: "466698059"
+          parse_mode: None
+          message: |
+            {{ range .Alerts }}{{ if eq .Status "firing" }}🔥{{ else }}✅ Прошло:{{ end }} {{ .Annotations.summary }}
+            {{ end }}
+
+policies:
+  - orgId: 1
+    receiver: telegram
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 6h
+
+groups:
+  - orgId: 1
+    name: server
+    folder: HomeLab
+    interval: 1m
+    rules:
+      - uid: cpu-hot
+        title: Процессор горячий
+        condition: C
+        for: 5m
+        data:
+          - refId: A
+            datasourceUid: dfx33msjmzjlsa
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: max(node_hwmon_temp_celsius{chip="platform_coretemp_0"})
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [80] }
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: 'Процессор {{ humanize $values.A.Value }}°C (порог 80°C)'
+
+      - uid: disk-hot
+        title: Диск горячий
+        condition: C
+        for: 5m
+        data:
+          - refId: A
+            datasourceUid: dfx33msjmzjlsa
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: smartctl_device_temperature{temperature_type="current"}
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [50] }
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: 'Диск {{ $labels.device }}: {{ humanize $values.A.Value }}°C (порог 50°C)'
+
+      - uid: disk-full
+        title: Диск почти полон
+        condition: C
+        for: 5m
+        data:
+          - refId: A
+            datasourceUid: dfx33msjmzjlsa
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: 100 * (1 - node_filesystem_avail_bytes{fstype=~"ext4|vfat|fuse.mergerfs"} / node_filesystem_size_bytes{fstype=~"ext4|vfat|fuse.mergerfs"})
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [95] }
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: 'Диск {{ $labels.mountpoint }} заполнен на {{ humanize $values.A.Value }}% (порог 95%)'
