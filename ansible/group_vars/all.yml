@@ -41,6 +41,12 @@ compose_projects:
   - tools/syncthing
   - web/gateway
 
+# Окружение для docker compose. Без аттестаций сборка повторяема: тот же код — тот же образ,
+# и контейнер не пересоздаётся на каждом запуске (иначе Docker с хранилищем containerd
+# кладёт в образ отметку времени и считает его новым).
+compose_env:
+  BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+
 # Только собрать/скачать, не запускать: ClamAV запускает таймер, Minecraft включают вручную
 compose_create_only:
   - security/clamav

@@ -8,6 +8,7 @@
 - name: Install HomeLab
   hosts: server
   become: true
+  environment: "{{ compose_env }}"   # повторяемые сборки, см. group_vars
 
   handlers:
     - name: restart fail2ban
@@ -60,6 +61,8 @@
           - python3-pip
           - python3-venv
           - python3-psycopg2     # для модулей postgresql в этом плейбуке
+          - python3-debian       # для deb822_repository (репозиторий Plex)
+          - acl                  # Ansible нужен, чтобы выполнять задачи от пользователя postgres
           - nodejs               # Playwright — браузер, которым Claude смотрит сайты
           - npm
           - smartmontools
@@ -100,7 +103,7 @@
           ansible.builtin.deb822_repository:
             name: plexmediaserver
             types: deb
-            uris: https://downloads.plex.tv/repo/deb
+            uris: https://repo.plex.tv/deb    # старый downloads.plex.tv/repo/deb отдаёт 404
             suites: public
             components: [main]
             signed_by: /etc/apt/keyrings/plexmediaserver.asc
@@ -155,6 +158,10 @@
             block: "{{ lookup('ansible.builtin.file', homelab_path + '/media/samba/smb-media.conf') }}"
           when: smb_media.stdout | int == 0
           notify: restart smbd
+
+        # Отдельно от обработчика: если прошлый запуск упал, обработчик мог не сработать
+        - name: Samba включена
+          ansible.builtin.systemd: { name: smbd, enabled: true, state: started }
 
     # ------------------------------------------------------------------
     - name: Безопасность — fail2ban и его экспортёр для Prometheus
@@ -259,6 +266,7 @@
             - { path: monitoring/alloy/data }
             - { path: tools/portainer/data }
             - { path: tools/syncthing/data }
+            - { path: tools/syncthing/data/config, mode: "0700" }       # свежий образ сам права не чинит
             - { path: games/minecraft/data }
             - { path: games/minecraft/backups }
             - { path: vpn/duckdns/config, mode: "0775" }
