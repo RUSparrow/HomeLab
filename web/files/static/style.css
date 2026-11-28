@@ -123,3 +123,21 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
   .bar .btn--ghost { margin-left: auto; }
 }
 @media (hover: none) { .menu button span { display: none; } }
+
+/* ---------- подсветка кода: цвета VS Code Dark+ (highlight.js) ---------- */
+.code__text code { font: inherit; background: none; padding: 0; }
+.hljs { color: #d4d4d4; }
+.hljs-comment, .hljs-quote { color: #6a9955; }
+.hljs-keyword, .hljs-literal, .hljs-symbol, .hljs-name, .hljs-selector-tag, .hljs-template-tag { color: #569cd6; }
+.hljs-built_in, .hljs-type, .hljs-class .hljs-title, .hljs-title.class_ { color: #4ec9b0; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #dcdcaa; }
+.hljs-string, .hljs-doctag, .hljs-template-variable { color: #ce9178; }
+.hljs-number, .hljs-bullet { color: #b5cea8; }
+.hljs-regexp, .hljs-link { color: #d16969; }
+.hljs-variable, .hljs-params, .hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id { color: #9cdcfe; }
+.hljs-meta, .hljs-meta .hljs-keyword, .hljs-subst { color: #c586c0; }
+.hljs-tag { color: #808080; }
+.hljs-addition { color: #b5cea8; background: rgba(155, 185, 85, 0.12); }
+.hljs-deletion { color: #ce9178; background: rgba(255, 0, 0, 0.12); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

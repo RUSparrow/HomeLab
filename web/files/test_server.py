@@ -133,3 +133,17 @@ class ApiGuardTest(unittest.TestCase):
         code = self.post({"paths": ["a.txt"]}, {"X-Files-Action": "1", "Origin": "https://127.0.0.1:8088"})
         self.assertEqual(code, 200)
         self.assertFalse(os.path.exists(os.path.join(self.repo, "a.txt")))
+
+
+class LanguageTest(unittest.TestCase):
+    def test_language_by_name(self):
+        cases = {
+            "art/make_pixel_art.py": "python", "web/graph/js/app.js": "javascript", "x/run.mjs": "javascript",
+            "ansible/test/run-test.sh": "bash", "ansible/group_vars/all.yml": "yaml", "a/b.json": "json",
+            "README.md": "markdown", "web/files/static/style.css": "css", "web/graph/index.html": "xml",
+            "web/files/Dockerfile": "dockerfile", "web/gateway/nginx.conf": "nginx", "web/gateway/tls.conf": "nginx",
+            "tools/claude-rc/claude-rc.service": "ini", "x/y.timer": "ini", "pyproject.toml": "ini",
+            "web/pricefinder/schema.sql": "sql", "vpn/duckdns/.env.example": "ini", "LICENSE": "",
+        }
+        for path, lang in cases.items():
+            self.assertEqual(server.language_for(path), lang, path)

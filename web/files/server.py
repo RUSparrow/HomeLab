@@ -25,6 +25,14 @@ SNAPSHOT_TTL = 5  # секунд: чаще git не дёргаем
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
 TRASH_DAYS = 30
+MAX_HIGHLIGHT = 200 * 1024   # больше — показываем без подсветки, чтобы страница не тормозила
+LANGS = {  # расширение → язык highlight.js
+    "py": "python", "js": "javascript", "mjs": "javascript", "cjs": "javascript", "ts": "typescript",
+    "tsx": "typescript", "sh": "bash", "bash": "bash", "yml": "yaml", "yaml": "yaml", "json": "json",
+    "md": "markdown", "css": "css", "html": "xml", "htm": "xml", "xml": "xml", "svg": "xml", "sql": "sql",
+    "ini": "ini", "cfg": "ini", "toml": "ini", "service": "ini", "timer": "ini", "local": "ini",
+    "example": "ini", "env": "ini", "go": "go", "rs": "rust", "java": "java",
+}
 MARKS = {"M": "изменён", "A": "новый", "?": "новый", "D": "удалён", "R": "переименован"}
 
 
@@ -165,7 +173,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="stylesheet" href="/static/style.css?v=4">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <header class="top">
   <a class="back" id="back" href="#">← Мониторинг</a>
@@ -230,6 +238,17 @@ def trash_body(items):
 <table class="list" id="trash"><thead><tr><th>Что и откуда</th><th class="num">Размер</th><th class="num">Удалено</th><th></th></tr></thead><tbody>{rows}</tbody></table>"""
 
 
+def language_for(path):
+    """Язык подсветки по имени файла; пусто — без подсветки."""
+    name = posixpath.basename(path).lower()
+    if name == "dockerfile" or name.startswith("dockerfile."):
+        return "dockerfile"
+    ext = posixpath.splitext(name)[1][1:]
+    if ext == "conf":
+        return "nginx" if ("nginx" in path or "gateway" in path) else "ini"
+    return LANGS.get(ext, "")
+
+
 def file_body(snap, path):
     full = os.path.join(REPO, path)
     if not os.path.exists(full):
@@ -252,7 +271,13 @@ def file_body(snap, path):
     if lines and lines[-1] == "":
         lines.pop()
     nums = "\n".join(str(i) for i in range(1, len(lines) + 1))
-    return meta + f'<div class="code"><pre class="code__nums" aria-hidden="true">{nums}</pre><pre class="code__text">{e(chr(10).join(lines))}</pre></div>'
+    lang = language_for(path) if len(data) <= MAX_HIGHLIGHT else ""
+    code = f'<code class="language-{lang}">{e(chr(10).join(lines))}</code>' if lang else e(chr(10).join(lines))
+    script = ('<script src="/static/vendor/highlight.min.js?v=11.12.0"></script>'
+              '<script src="/static/vendor/dockerfile.min.js?v=11.12.0"></script>'
+              '<script src="/static/vendor/nginx.min.js?v=11.12.0"></script>'
+              '<script>document.querySelectorAll("code[class^=language-]").forEach((c) => hljs.highlightElement(c));</script>') if lang else ""
+    return meta + f'<div class="code"><pre class="code__nums" aria-hidden="true">{nums}</pre><pre class="code__text">{code}</pre></div>{script}'
 
 
 class Handler(BaseHTTPRequestHandler):
