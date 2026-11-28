@@ -1,5 +1,5 @@
 // Логика потоков графа — без DOM, чтобы её можно было проверить в node (tests/flows.test.mjs).
-// Два слоя: цепочки вызовов в коде и маршруты данных между сервисами (data/services.json).
+// Два слоя: цепочки вызовов в коде и маршруты данных между сервисами (services.json).
 
 export const CALL_RELATIONS = new Set(["calls", "indirect_call"]);
 

@@ -127,6 +127,12 @@ button, input { font: inherit; color: inherit; }
 /* Подписи главных узлов */
 .labels { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .labels span { position: absolute; left: 0; top: 0; padding: 1px 6px; border-radius: 5px; background: rgba(14, 14, 17, 0.6); color: var(--text); font-size: 0.75rem; white-space: nowrap; translate: -50% -100%; }
+.labels span.is-svc { color: #9fe3ff; border: 1px solid rgba(159, 227, 255, 0.35); font-weight: 500; }
+.legend__flows { display: grid; gap: 4px; margin: 0 0 8px; padding: 0 8px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: var(--muted); font-size: 0.8rem; }
+.legend__flows span { display: flex; align-items: center; gap: 8px; }
+.legend__flows i { display: block; width: 14px; height: 3px; border-radius: 2px; }
+.legend__flows .fn { background: #fbb26a; }
+.legend__flows .svc { background: #9fe3ff; height: 4px; }
 
 /* ---------- Телефон ---------- */
 @media (max-width: 720px) {

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <div id="graph" aria-label="Трёхмерный граф кода HomeLab"></div>
@@ -40,6 +40,10 @@
       </div>
       <button type="button" class="link" id="show-all" hidden>Показать всё</button>
     </div>
+    <p class="legend__flows" aria-label="Что бежит по связям">
+      <span><i class="fn"></i>функции — вызовы в коде</span>
+      <span><i class="svc"></i>сервисы — сеть между контейнерами</span>
+    </p>
     <ul class="legend__list" id="legend"></ul>
   </section>
 
@@ -57,7 +61,7 @@
 
   <div class="toolbar panel" role="toolbar" aria-label="Вид">
     <button type="button" id="t-rotate" aria-pressed="true" title="Медленное вращение">Вращение</button>
-    <button type="button" id="t-flow" aria-pressed="true" title="Бегущие точки по связям">Поток</button>
+    <button type="button" id="t-flow" aria-pressed="true" title="Пакеты: цепочки вызовов и маршруты сервисов">Поток</button>
     <button type="button" id="t-labels" aria-pressed="false" title="Подписи главных узлов">Подписи</button>
     <button type="button" id="t-fit" title="Показать весь граф">Весь граф</button>
   </div>
@@ -67,6 +71,6 @@
   <a class="classic" href="/classic" title="Стандартная страница graphify">Классический вид</a>
 
   <script src="vendor/3d-force-graph.min.js"></script>
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
