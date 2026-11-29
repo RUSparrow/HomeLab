@@ -13,7 +13,7 @@
     { "id": "languagetool", "label": "LanguageTool", "about": "Движок проверки орфографии" },
     { "id": "business-card", "label": "Сайт-визитка", "dir": "web/business-card", "about": "Статический сайт :8081" },
     { "id": "cargo", "label": "Сайты грузоперевозок", "dir": "web/cargo", "about": "Статические сайты :8085–8087" },
-    { "id": "files", "label": "Файлы проекта", "dir": "web/files", "about": "Сайт :8088: файлы ~/HomeLab — смотреть, загружать, переносить" },
+    { "id": "files", "label": "Файлы проекта", "dir": "web/files", "about": "Сайт :8088: файлы ~/HomeLab — смотреть, загружать, переносить; FTP :21 включается кнопкой" },
     { "id": "ollama", "label": "Ollama (локальный ИИ)", "dir": "tools/ollama", "about": "Qwen2.5-Coder 1.5B на процессоре: подсказки кода" },
     { "id": "graph", "label": "Этот граф", "dir": "web/graph", "about": "Сайт :8083" },
     { "id": "graphify-watch", "label": "graphify-watch", "dir": "tools/graphify-watch", "about": "Пересобирает граф при изменении кода" },

@@ -47,11 +47,19 @@ class Ops:
 
     def _hidden(self, rel):
         """Скрыт ли путь .gitignore (или служебный)."""
-        top = rel.split("/", 1)[0]
-        if top in (".git", TRASH):
-            return True
-        # «data/» в .gitignore ловит только папки — проверяем и с косой чертой
-        return any(self._git("check-ignore", "-q", "--no-index", "--", p).returncode == 0 for p in (rel, rel + "/"))
+        return bool(self.hidden_many([rel]))
+
+    def hidden_many(self, rels):
+        """Какие из путей скрыты — одним вызовом git (для списка папки по FTP)."""
+        out = {r for r in rels if r.split("/", 1)[0] in (".git", TRASH)}
+        rest = [r for r in rels if r not in out]
+        if rest:
+            # «data/» в .gitignore ловит только папки — проверяем и с косой чертой
+            names = "".join(f"{p}\0" for r in rest for p in (r, r + "/"))
+            res = subprocess.run(["git", "-C", self.repo, "check-ignore", "--no-index", "-z", "--stdin"],
+                                 input=names.encode(), capture_output=True)
+            out |= {p.rstrip("/") for p in res.stdout.decode().split("\0") if p} & set(rest)
+        return out
 
     def _existing(self, raw):
         """Видимый существующий путь (файл или папка) внутри проекта."""

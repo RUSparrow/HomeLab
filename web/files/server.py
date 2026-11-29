@@ -19,6 +19,11 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from ops import Ops, OpError
 
+try:
+    import ftp
+except ImportError:   # pyftpdlib есть только в контейнере; в тестах на хосте — без FTP
+    ftp = None
+
 REPO = os.environ.get("REPO_PATH", "/repo")
 PORT = int(os.environ.get("PORT", "8000"))
 MAX_PREVIEW = 512 * 1024
@@ -178,7 +183,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=8">
+<link rel="stylesheet" href="/static/style.css?v=9">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <div class="lab-bar">
   <a class="lab-bar__brand" data-port="8080"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1c1d21"/><path d="M7 10h7l2 2h9v11H7z" fill="none" stroke="#fbb26a" stroke-width="2" stroke-linejoin="round"/></svg>HomeLab</a>
@@ -192,7 +197,7 @@ def page(title, path, body, snap, folder=None):
 <main>{body}</main>
 <p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней.</p>
 <script>document.querySelectorAll(".lab-bar [data-port]:not([aria-current])").forEach((a) => {{ a.href = `${{location.protocol}}//${{location.hostname}}:${{a.dataset.port}}${{a.dataset.path || "/"}}`; }});</script>
-<script src="/static/app.js?v=2"></script>
+<script src="/static/app.js?v=3"></script>
 </body></html>"""
 
 
@@ -220,7 +225,9 @@ def dir_body(snap, folder, trash_count):
     if folder:
         parent = posixpath.dirname(folder)
         up = f'<a class="btn" href="{"/browse/" + quote(parent) if parent else "/"}" data-drop="{e(parent)}">↑ Наверх</a>'
-    trash = f'<a class="btn btn--ghost" href="/trash">Корзина{f" ({trash_count})" if trash_count else ""}</a>'
+    on = ftp and ftp.info()["on"]
+    trash = "" if ftp is None else f'<button type="button" class="btn btn--ghost" id="ftp-btn"><i class="dot{" dot--on" if on else ""}"></i>FTP {"вкл" if on else "выкл"}</button>'
+    trash += f'<a class="btn btn--ghost" href="/trash">Корзина{f" ({trash_count})" if trash_count else ""}</a>'
     head = "".join(f'<th class="{c}"><button type="button" data-sort="{k}">{t}<i></i></button></th>'
                    for k, t, c in (("name", "Имя", ""), ("type", "Тип", "type"), ("size", "Размер", "num"), ("mtime", "Изменён", "num")))
     return f"""<div class="bar">{up}
@@ -372,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.not_found(snap)
         if url == "/trash":
             return self.send(200, page("Корзина", "", trash_body(OPS.trash_list()), snap))
+        if url == "/api/ftp" and ftp:
+            return self.send(200, json.dumps(ftp.info()), "application/json")
         if url == "/api/folders":
             dirs = sorted(snap.dirs - {""}, key=str.lower)
             return self.send(200, json.dumps(dirs, ensure_ascii=False), "application/json; charset=utf-8")
@@ -461,6 +470,8 @@ def _api(handler, action, data):
             return {"text": complete(str(data.get("prefix", "")), str(data.get("suffix", "")))}
         except OSError:
             raise OpError("ИИ недоступен")
+    if action == "ftp" and ftp:
+        return {"ftp": ftp.start(OPS) if data.get("on") else ftp.stop()}
     if action == "restore":
         return {"done": OPS.restore(data.get("id", ""))}
     if action == "purge":

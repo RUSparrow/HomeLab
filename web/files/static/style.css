@@ -115,6 +115,14 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
 .pick button:hover { background: rgba(255, 255, 255, 0.05); }
 .pick button.is-on { background: var(--accent-soft); color: var(--accent); }
 
+/* ---------- FTP ---------- */
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.dot--on { background: var(--new); box-shadow: 0 0 6px var(--new); }
+.ftp { display: grid; gap: 8px; }
+.ftp__row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; }
+.ftp__input { padding: 6px 10px; font-family: "IBM Plex Mono", monospace; font-size: 0.85rem; }
+.ftp__all { justify-content: center; margin-top: 4px; }
+
 /* ---------- уведомления и зона загрузки ---------- */
 .toasts { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
 .toast { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: #202126; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); font-size: 0.88rem; }
@@ -136,6 +144,8 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
   .bar .btn { justify-content: center; padding-left: 6px; padding-right: 6px; }
   .bar > a.btn:not(.btn--ghost) { grid-column: 1 / -1; }
   .bar .btn--ghost { grid-column: 1 / -1; justify-self: end; border: 0; background: none; padding: 4px 0; color: var(--muted); }
+  .bar #ftp-btn { grid-column: 1 / 2; justify-self: start; }
+  .bar #ftp-btn + .btn--ghost { grid-column: 2 / -1; }
 }
 @media (hover: none) { .menu button span { display: none; } }
 

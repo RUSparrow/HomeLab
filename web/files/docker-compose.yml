@@ -1,7 +1,7 @@
 name: files
 
 # Файлы проекта: что сейчас лежит в ~/HomeLab (без скрытого .gitignore).
-# Просмотр, загрузка, перенос, переименование, удаление в корзину (.trash/, 30 дней).
+# Просмотр, загрузка, перенос, переименование, удаление в корзину (.trash/, 30 дней), FTP по кнопке.
 # Сайт отдаёт web-gateway на :8088.
 services:
   files-browser:
@@ -12,6 +12,11 @@ services:
       - /home/sparrow/HomeLab:/repo
     environment:
       - REPO_PATH=/repo
+    # FTP (включается кнопкой на сайте): 21 → 2121 внутри (контейнер не root), пассивные 30000–30009.
+    # Пускает только при включённом FTP и с паролем, который показан на сайте.
+    ports:
+      - "21:2121"
+      - "30000-30009:30000-30009"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]

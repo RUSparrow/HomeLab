@@ -54,7 +54,7 @@
         <div class="modal__btns"><button type="button" class="btn" data-cancel>Отмена</button>
         <button type="submit" class="btn ${danger ? "btn--danger" : "btn--accent"}">${esc(okText)}</button></div></form>`;
       document.body.appendChild(wrap);
-      const field = $(".modal__input:not(.modal__filter)", wrap);
+      const field = $(".modal__input:not(.modal__filter):not(.ftp__input)", wrap);
       const close = (val) => { wrap.remove(); document.removeEventListener("keydown", onKey); resolve(val); };
       const onKey = (e) => { if (e.key === "Escape") close(null); };
       document.addEventListener("keydown", onKey);
@@ -355,6 +355,38 @@
     }
     if (isFiles(e)) { e.preventDefault(); drop.hidden = true; uploadAll(e.dataTransfer.files); }
   });
+
+  // ---------- FTP ----------
+  const ftpBtn = $("#ftp-btn");
+  async function ftpDialog() {
+    const info = await fetch("/api/ftp").then((r) => r.json());
+    const url = `ftp://${info.user}:${info.password}@${info.host}:${info.port}/`;
+    const field = (label, value) => `<label class="ftp__row"><span>${label}</span><input class="modal__input ftp__input" value="${esc(value)}" readonly>
+      <button type="button" class="btn btn--small" data-copy="${esc(value)}">Копировать</button></label>`;
+    const extra = info.on
+      ? `<div class="ftp">${field("Сервер", info.host)}${field("Порт", info.port)}${field("Логин", info.user)}${field("Пароль", info.password)}
+         <button type="button" class="btn ftp__all" data-copy="${esc(url)}">Скопировать ссылку для входа</button></div>`
+      : "";
+    const text = info.on
+      ? "Включён. Видна папка HomeLab без скрытого .gitignore, удалённое уходит в корзину. Пароль новый при каждом включении."
+      : "Выключен. При включении появятся адрес, логин и новый пароль.";
+    const p = dialog({ title: "FTP-сервер", text, extra, okText: info.on ? "Выключить" : "Включить", danger: info.on });
+    dialog.current.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-copy]");
+      if (!b) return;
+      try { await navigator.clipboard.writeText(b.dataset.copy); toast("Скопировано", "ok"); }
+      catch { b.previousElementSibling?.select?.(); toast("Не вышло — выделено, скопируйте вручную", "error"); }
+    });
+    $("[data-cancel]", dialog.current).textContent = "Закрыть";
+    if (!(await p)) return;
+    try {
+      const { ftp } = await api("ftp", { on: !info.on });
+      ftpBtn.innerHTML = `<i class="dot${ftp.on ? " dot--on" : ""}"></i>FTP ${ftp.on ? "вкл" : "выкл"}`;
+      toast(ftp.on ? "FTP включён" : "FTP выключен", "ok");
+      if (ftp.on) ftpDialog();
+    } catch (err) { toast(err.message, "error"); }
+  }
+  ftpBtn?.addEventListener("click", ftpDialog);
 
   // ---------- корзина ----------
   const trash = $("#trash");
