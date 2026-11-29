@@ -405,16 +405,6 @@ def alloy() -> dict:
 
 # ------------------------------------------------------------- Остальное
 
-@ttl_cache(60)
-def portainer() -> dict:
-    try:
-        data = _json(f"https://{HOST}:9443/api/system/status")
-    except Exception as exc:
-        return _error(exc, "Portainer")
-    return {"level": "ok", "summary": f"Работает · версия {data.get('Version', '?')}",
-            "facts": [["Версия", data.get("Version", "?")]]}
-
-
 @ttl_cache(30)
 def pricefinder() -> dict:
     try:
@@ -568,7 +558,6 @@ def collect(docker: dict, plex: dict, amnezia: dict) -> dict:
         "grafana": grafana,
         "loki": loki,
         "alloy": alloy,
-        "portainer": portainer,
         "pricefinder-api": pricefinder,
         "websites": websites,
         "minecraft": lambda: minecraft_status(mc_running),

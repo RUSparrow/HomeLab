@@ -39,7 +39,6 @@ compose_projects:
   - web/textcheck
   - web/pricefinder
   - tools/autodealfinder
-  - tools/portainer
   - tools/syncthing
   - web/gateway
 

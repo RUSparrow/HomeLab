@@ -38,7 +38,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `tools/autodealfinder` | выгодные авто с ss.com → Telegram-группа | |
 | `tools/claude-rc`, `claude-telegram`, `graphify-watch` | службы `systemd --user`: Remote Control, Telegram-бот, автообновление графа | |
 | `tools/ollama` | локальный ИИ (Qwen2.5-Coder 1.5B, 4 ядра): подсказки кода в редакторе :8088; порты наружу не открыты | |
-| `tools/portainer` :9443, `tools/syncthing` :8384 | | |
+| `tools/syncthing` :8384 | | |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
 | `security/` | fail2ban, ClamAV (ночной таймер) | |
 | `media/` | Plex (нативный, не Docker), Samba | |

@@ -34,7 +34,6 @@ DOCKER_DESCRIPTIONS = {
     "minecraft-backup": "Резервные копии Minecraft",
     "node-exporter": "Метрики системы",
     "plex": "Медиасервер Plex",
-    "portainer": "Управление Docker",
     "pricefinder-api": "API мониторинга цен",
     "pricefinder-web": "Веб-интерфейс PriceFinder",
     "prometheus": "Сбор и хранение метрик",
@@ -55,7 +54,6 @@ HOST_NETWORK_PORTS = {
 # Явные ссылки для сервисов, у которых их нельзя надёжно угадать по портам.
 # {ip} заменяется на SERVER_IP. Пустая строка — ссылки нет, только подпись.
 LINK_OVERRIDES = {
-    "portainer": ("https://{ip}:9443", None),
     "plex": ("http://{ip}:32400/web", None),
     "server-monitor": ("http://{ip}:8080", None),
     "languagetool": ("http://{ip}:8084", None),

@@ -264,7 +264,6 @@
             - { path: monitoring/loki/data, owner: "10001" }             # loki
             - { path: monitoring/prometheus/data, owner: "65534" }       # nobody
             - { path: monitoring/alloy/data }
-            - { path: tools/portainer/data }
             - { path: tools/syncthing/data }
             - { path: tools/syncthing/data/config, mode: "0700" }       # свежий образ сам права не чинит
             - { path: games/minecraft/data }
