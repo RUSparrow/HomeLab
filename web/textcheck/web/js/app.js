@@ -233,16 +233,25 @@ function replaceRange(offset, length, value) {
   }
 }
 
+/** Кусок и текст замены. Убранный в начале предложения оборот: следующая буква — заглавная. */
+function fixRange(i, value) {
+  if (value === "" && i.capNext) return [i.offset, i.length + 1, text.charAt(i.offset + i.length).toUpperCase()];
+  return [i.offset, i.length, value];
+}
+
 function applyFix(target, value) {
   closePop();
-  replaceRange(target.offset, target.length, value);
+  replaceRange(...fixRange(target, value));
 }
 
 function fixAll(predicate) {
   const list = issues.filter(predicate).sort((a, b) => b.offset - a.offset);
   // Одной правкой, чтобы Ctrl+Z откатил всё разом
   let out = text;
-  for (const i of list) out = out.slice(0, i.offset) + i.replacements[0] + out.slice(i.offset + i.length);
+  for (const i of list) {
+    const [offset, length, value] = fixRange(i, i.replacements[0]);
+    out = out.slice(0, offset) + value + out.slice(offset + length);
+  }
   if (list.length) replaceRange(0, text.length, out);
   return list.length;
 }
@@ -275,7 +284,7 @@ function openPop(data) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "opt opt--main";
-    b.textContent = r === "" ? "Удалить символ" : r === " " ? "Обычный пробел" : r;
+    b.textContent = r === "" ? (data.cat === "ai" ? "Убрать оборот" : "Удалить символ") : r === " " ? "Обычный пробел" : r;
     b.addEventListener("click", () => applyFix(data, r));
     opts.appendChild(b);
   }
