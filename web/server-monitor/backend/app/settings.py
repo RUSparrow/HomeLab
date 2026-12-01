@@ -40,7 +40,7 @@ DOCKER_DESCRIPTIONS = {
     "server-monitor": "Панель мониторинга сервера",
     "smartctl-exporter": "Метрики состояния дисков",
     "syncthing": "Синхронизация файлов",
-    "textcheck-api": "Формы слов для проверки текста",
+    "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
     "websites": "Веб-шлюз для сайтов",
 }

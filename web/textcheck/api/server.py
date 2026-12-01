@@ -1,16 +1,22 @@
 """Формы слова для «Проверки текста»: все падежи, числа и времена через pymorphy3.
 
 GET /api/forms?word=машина  ->  {"word": "машина", "forms": [{"word": "машины", "label": "род. ед."}, ...]}
+POST /api/et/check (text=…)  ->  {"matches": [...]} — эстонская орфография (Vabamorf) в формате
+                                 LanguageTool: LanguageTool эстонский больше не поддерживает.
 GET /api/health             ->  {"ok": true}
 """
 import json
+import re
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import pymorphy3
+from vabamorf.morf import Vabamorf
 
 morph = pymorphy3.MorphAnalyzer(lang="ru")
+vabamorf = Vabamorf.instance()
+ET_WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
 
 LABELS = {
     "nomn": "им.", "gent": "род.", "datv": "дат.", "accs": "вин.", "ablt": "твор.", "loct": "предл.",
@@ -54,6 +60,24 @@ def forms_for(word: str) -> dict:
     return {"word": word, "lemma": match_case(best.normal_form, word), "forms": forms[:60]}
 
 
+def et_check(text: str) -> dict:
+    """Опечатки в эстонском тексте. Смещения — в единицах UTF-16, как считает JavaScript."""
+    words = list(ET_WORD.finditer(text))
+    checked = vabamorf.spellcheck([w.group() for w in words], suggestions=True) if words else []
+    matches = []
+    for w, res in zip(words, checked):
+        if res["spelling"]:
+            continue
+        start = len(text[:w.start()].encode("utf-16-le")) // 2
+        matches.append({
+            "offset": start, "length": len(w.group().encode("utf-16-le")) // 2,
+            "message": "Возможная опечатка (эстонский словарь Vabamorf)", "shortMessage": "Орфография",
+            "replacements": [{"value": v} for v in res["suggestions"][:8]],
+            "rule": {"issueType": "misspelling"},
+        })
+    return {"matches": matches}
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode()
@@ -73,6 +97,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "Нужно одно слово"})
             return self._send(200, forms_for(word))
         self._send(404, {"error": "not found"})
+
+    def do_POST(self) -> None:
+        if urlparse(self.path).path != "/api/et/check":
+            return self._send(404, {"error": "not found"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > 200_000:
+            return self._send(413, {"error": "Слишком длинный текст"})
+        text = (parse_qs(self.rfile.read(length).decode("utf-8", "replace")).get("text") or [""])[0]
+        self._send(200, et_check(text))
 
     def log_message(self, *_):  # без шума в логах на каждый запрос
         pass

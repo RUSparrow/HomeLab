@@ -9,7 +9,7 @@
     { "id": "pricefinder", "label": "PriceFinder API", "dir": "web/pricefinder", "about": "Поиск цен :8082, слушает 172.30.0.1:8003" },
     { "id": "postgres", "label": "PostgreSQL", "about": "База pricewatcher на хосте" },
     { "id": "stores", "label": "Интернет-магазины", "about": "Сайты магазинов, где PriceFinder ищет цены" },
-    { "id": "textcheck", "label": "Проверка текста API", "dir": "web/textcheck", "about": "Сайт :8084" },
+    { "id": "textcheck", "label": "Проверка текста API", "dir": "web/textcheck", "about": "Сайт :8084: формы русских слов, эстонская орфография (Vabamorf)" },
     { "id": "languagetool", "label": "LanguageTool", "about": "Движок проверки орфографии" },
     { "id": "business-card", "label": "Сайт-визитка", "dir": "web/business-card", "about": "Статический сайт :8081" },
     { "id": "cargo", "label": "Сайты грузоперевозок", "dir": "web/cargo", "about": "Статические сайты :8085–8087" },

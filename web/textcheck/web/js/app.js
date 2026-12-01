@@ -86,7 +86,8 @@ async function runCheck() {
   if (lang === "auto") body.set("preferredVariants", "en-US,de-DE");
 
   try {
-    const res = await fetch("/api/lt/check", { method: "POST", body, signal: ctrl.signal });
+    // Эстонского в LanguageTool нет — его проверяет наш API (Vabamorf) в том же формате
+    const res = await fetch(lang === "et-EE" ? "/api/et/check" : "/api/lt/check", { method: "POST", body, signal: ctrl.signal });
     if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
     const data = await res.json();
     if (src !== text) return;  // пока шёл запрос, текст поменялся — дождёмся следующей проверки

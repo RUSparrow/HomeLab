@@ -1,6 +1,6 @@
 name: textcheck
 
-# Проверка текста: орфография/грамматика (LanguageTool) + формы слов (pymorphy3).
+# Проверка текста: орфография/грамматика (LanguageTool) + формы слов (pymorphy3) + эстонский (Vabamorf).
 # Веб-интерфейс отдаёт web-gateway на :8084.
 services:
   languagetool:
