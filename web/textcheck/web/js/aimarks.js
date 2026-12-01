@@ -66,10 +66,29 @@ const AIMarks = (() => {
     ["robust|crucial|pivotal|vibrant|meticulous(?:ly)?|intricate|cutting[- ]edge|game[- ]changer", 1, "Inflated adjective."],
     ["not (?:just|only|merely) [\\p{L}-]+(?: [\\p{L}-]+)?,? but", 1.5, "“Not just X, but Y” construction."],
   ];
+  const ET = [
+    ["(?:on|tasub) (?:oluline |)(?:märkida|rõhutada|meeles pidada)|oluline on (?:märkida|rõhutada|meeles pidada|mõista)", 2, "Вводный штамп («важно отметить»). Обычно можно просто удалить."],
+    ["tänapäeva (?:kiiresti muutuvas |digitaalses |kaasaegses |)(?:maailmas|ühiskonnas)|tänapäeva digiajastul", 2, "Шаблонное вступление («в современном мире»)."],
+    ["kokkuvõtteks|kokkuvõttes võib (?:öelda|järeldada)|lõpetuseks", 1.5, "Шаблонная концовка («в заключение»)."],
+    ["(?:süveneme|sukeldume|vaatame lähemalt|uurime lähemalt)", 2, "Обращение в стиле ИИ-ассистента («давайте разберёмся»)."],
+    ["mängi\\p{L}* (?:olulist|keskset|võtme|otsustavat|olulist)\\p{L}* rolli|võtmerolli", 2, "Штамп «играет важную роль»."],
+    ["(?:olulis|peamis)\\p{L}* (?:aspekt|tegur)\\p{L}*|võtmetegur\\p{L}*", 1.5, "Штамп."],
+    ["(?:ei ole|pole) (?:pelgalt|lihtsalt|ainult) [\\p{L}-]+(?: [\\p{L}-]+)?,? vaid", 2, "Конструкция «не просто X, а Y» — частый приём ИИ."],
+    ["(?:lai|laia|laias) (?:valik|valikut|spekter|spektrit|spektris)", 1.5, "Канцелярский штамп («широкий спектр»)."],
+    ["terviklik\\p{L}* lähenemis\\p{L}*|lahutamatu\\p{L}* osa\\p{L}*", 1.5, "Штамп."],
+    ["(?:ainulaadne|ainulaadse|uuenduslik|revolutsiooniline|sujuv|sujuvalt|enneolematu)\\p{L}*", 1, "Рекламное превосходство без фактов."],
+    ["avasta(?:ge)? enda jaoks|(?:ava|avage|vallanda) (?:oma |kogu )?potentsiaal\\p{L}*|uuele tasemele", 2, "Рекламный штамп."],
+    ["loodan,? et (?:see|sellest) (?:aitab|oli abi|on abiks)|suurepärane küsimus", 3, "Фраза из ответа чат-бота."],
+    ["(?:tehisintellekti|keelemudeli)na,? (?:ma|ei)|ma ei saa (?:pakkuda|täita)", 4, "Прямой след чат-бота."],
+    ["kahtlemata|vaieldamatult", 1, "Усилитель, который ничего не добавляет."],
+    ["lisaks sellele|veelgi enam|pealegi", 0.5, "Связка, которую ИИ ставит слишком часто."],
+    ["siin on (?:mõned|peamised|olulisemad|mõningad) \\p{L}+", 1.5, "Типичное начало списка у ИИ."],
+  ];
   const compile = (list) => list.map(([src, w, hint]) =>
     [new RegExp(`(?<![\\p{L}\\p{N}])(?:${src})(?![\\p{L}\\p{N}])`, "giu"), w, hint]);
   const RU_RX = compile(RU);
   const EN_RX = compile(EN);
+  const ET_RX = compile(ET);
   const MARKDOWN = /\*\*[^*\n]+\*\*|^#{1,6} +|^\s*[-*] \*\*/gmu;
 
   function sentences(text) {
@@ -130,7 +149,7 @@ const AIMarks = (() => {
     // 3. Шаблонные обороты
     const cyr = (text.match(/\p{Script=Cyrillic}/gu) || []).length;
     const lat = (text.match(/\p{Script=Latin}/gu) || []).length;
-    const sets = cyr >= lat ? [RU_RX, EN_RX] : [EN_RX, RU_RX];
+    const sets = cyr >= lat ? [RU_RX, EN_RX, ET_RX] : [EN_RX, ET_RX, RU_RX];
     let phraseWeight = 0, phraseCount = 0;
     for (const set of sets) {
       for (const [rx, w, hint] of set) {
@@ -182,7 +201,7 @@ const AIMarks = (() => {
       reasons.push(`Много длинных тире: ${dashes} на ${sents.length} предложений.`);
     }
 
-    const triads = (text.match(/[\p{L}-]+, [\p{L}-]+ и [\p{L}-]+/gu) || []).length;
+    const triads = (text.match(/[\p{L}-]+, [\p{L}-]+ (?:и|ja|and) [\p{L}-]+/gu) || []).length;
     if (sents.length >= 4 && triads / sents.length > 0.35) {
       score += 6;
       reasons.push(`Частые перечисления из трёх: ${triads}.`);

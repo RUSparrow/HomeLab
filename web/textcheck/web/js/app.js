@@ -72,6 +72,26 @@ function ltCategory(match) {
   return "grammar";
 }
 
+// Эстонский по буквам: «õ» — почти наверняка он (кроме португальского с ã/ç). Только ä/ö/ü/š/ž
+// есть и в немецком/финском — тогда нужны ещё частые эстонские слова.
+const ET_WORDS = new Set(["ja", "on", "ei", "see", "et", "ka", "mis", "kui", "oli", "ma", "sa", "ta", "me", "nad",
+  "ning", "aga", "või", "siis", "veel", "kas", "mida", "olen", "seda", "ole", "pole", "selle", "ka", "väga", "nii"]);
+function looksEstonian(t) {
+  if (/[ãçñ]/i.test(t)) return false;
+  if (/õ/i.test(t)) return true;
+  if (!/[äöüšž]/i.test(t)) return false;
+  const words = t.toLowerCase().match(/\p{L}+/gu) || [];
+  return words.filter((w) => ET_WORDS.has(w)).length >= 2;
+}
+
+/** Только три языка сайта: эстонский по буквам, русский по кириллице, иначе английский. */
+function detectLang(t) {
+  if (looksEstonian(t)) return "et-EE";
+  const cyr = (t.match(/\p{Script=Cyrillic}/gu) || []).length;
+  const lat = (t.match(/\p{Script=Latin}/gu) || []).length;
+  return cyr >= lat ? "ru-RU" : "en-US";
+}
+
 async function runCheck() {
   clearTimeout(checkTimer);
   inflight?.abort();
@@ -81,9 +101,9 @@ async function runCheck() {
   const ctrl = new AbortController();
   inflight = ctrl;
   setStatus("busy", "Проверяю…");
-  const lang = $("lang").value;
+  const auto = $("lang").value === "auto";
+  const lang = auto ? detectLang(src) : $("lang").value;
   const body = new URLSearchParams({ text: src, language: lang });
-  if (lang === "auto") body.set("preferredVariants", "en-US,de-DE");
 
   try {
     // Эстонского в LanguageTool нет — его проверяет наш API (Vabamorf) в том же формате
@@ -101,7 +121,7 @@ async function runCheck() {
       word: src.substr(m.offset, m.length),
     })).filter((i) => !(i.cat === "spell" && ignored.has(i.word.toLowerCase())));
     refresh();
-    setStatus("ok", "Проверено");
+    setStatus("ok", auto ? `Проверено · ${{ "et-EE": "эстонский", "ru-RU": "русский", "en-US": "английский" }[lang]}` : "Проверено");
   } catch (err) {
     if (err.name === "AbortError") return;
     setStatus("error", "Орфография недоступна");
