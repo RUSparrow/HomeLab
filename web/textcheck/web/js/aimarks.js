@@ -116,6 +116,10 @@ const AIMarks = (() => {
         // «Важно отметить, что технологии…» → «Технологии…»
         length += after.match(/^(?:,?\s+(?:что|чтобы|et|that)(?=\s))?[,:]?[.!?…]*\s*/u)[0].length;
         capNext = true;
+        if (offset + length >= text.length) {   // убрали последнее предложение — и пробел перед ним
+          const before = text.slice(0, offset).match(/\s*$/u)[0].length;
+          offset -= before; length += before; capNext = false;
+        }
       } else if (/,\s$/u.test(text.slice(0, offset)) && after.startsWith(",")) {
         // «Это, безусловно, важно» → «Это важно»
         const before = text.slice(0, offset).match(/,\s$/u)[0].length;

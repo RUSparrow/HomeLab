@@ -172,6 +172,7 @@ function renderCounts() {
   for (const [cat, n] of Object.entries(counts)) document.querySelector(`[data-count="${cat}"]`).textContent = n;
   $("fix-all-btn").disabled = !issues.some((i) => i.cat === "spell" && i.replacements.length);
   $("clean-btn").disabled = !counts.hidden;
+  $("ai-fix-btn").disabled = !issues.some((i) => i.cat === "ai" && i.replacements.length);
 }
 
 function renderVerdict(ai) {
@@ -234,8 +235,8 @@ function replaceRange(offset, length, value) {
 }
 
 /** Кусок и текст замены. Убранный в начале предложения оборот: следующая буква — заглавная. */
-function fixRange(i, value) {
-  if (value === "" && i.capNext) return [i.offset, i.length + 1, text.charAt(i.offset + i.length).toUpperCase()];
+function fixRange(i, value, src = text) {
+  if (value === "" && i.capNext) return [i.offset, i.length + 1, src.charAt(i.offset + i.length).toUpperCase()];
   return [i.offset, i.length, value];
 }
 
@@ -249,7 +250,7 @@ function fixAll(predicate) {
   // Одной правкой, чтобы Ctrl+Z откатил всё разом
   let out = text;
   for (const i of list) {
-    const [offset, length, value] = fixRange(i, i.replacements[0]);
+    const [offset, length, value] = fixRange(i, i.replacements[0], out);   // правки идут с конца — out верен
     out = out.slice(0, offset) + value + out.slice(offset + length);
   }
   if (list.length) replaceRange(0, text.length, out);
@@ -403,6 +404,17 @@ window.addEventListener("resize", () => { autosize(); placePop(); });
 $("fix-all-btn").addEventListener("click", () => {
   const n = fixAll((i) => i.cat === "spell" && i.replacements.length);
   toast(`Исправлено опечаток: ${n}`);
+});
+
+$("ai-fix-btn").addEventListener("click", () => {
+  // Соседние штампы перекрываются, и виден только один — повторяем, пока есть что убрать
+  let n = 0;
+  for (let k = 0; k < 4; k++) {
+    const done = fixAll((i) => i.cat === "ai" && i.replacements.length);
+    if (!done) break;
+    n += done;
+  }
+  toast(`Убрано штампов ИИ: ${n}. Перечитайте текст — замены простые, иногда нужен другой падеж.`);
 });
 
 $("clean-btn").addEventListener("click", () => {
