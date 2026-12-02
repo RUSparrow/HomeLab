@@ -54,11 +54,11 @@ def scan_emails(seeds, found):
 
 def scan_web(seeds, found, kinds):
     from ddgs import DDGS
-    city = seeds.get("city", "")
     queries = []
     for k in kinds:
         for v in seeds.get(k, []):
-            queries.append((v, f'"{v}" {city}'.strip() if k == "names" else f'"{v}"'))
+            for c in (seeds.get("cities", [""]) if k == "names" else [""]):
+                queries.append((v, f'"{v}" {c}'.strip()))
     with DDGS() as d:
         for seed, q in queries:
             try:
