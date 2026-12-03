@@ -724,7 +724,6 @@ async function fetchAlerts() {
 function renderPulse(data) {
   const disks = [data.disk && data.disk.total ? { ...data.disk, mount: "/" } : null, ...(data.storage_disks || [])].filter(Boolean);
   const fullest = disks.reduce((a, d) => (!a || d.percent > a.percent ? d : a), null);
-  const temp = data.temperature?.celsius;
   const docker = state.docker || { running: 0, total: 0, issues: [] };
   const alerts = state.alerts;
 
@@ -736,18 +735,12 @@ function renderPulse(data) {
   const bad = issues.some((i) => i.bad);
   const n = issues.length;
   const pulse = $("pulse");
-  pulse.hidden = false;
-  pulse.className = `pulse pulse--${bad ? "bad" : n ? "warn" : "ok"}`;
-  setText($("pulse-title"), bad ? "Есть проблема" : n ? `Работает, но есть ${n} ${plural(n, ["вопрос", "вопроса", "вопросов"])}` : "Всё в порядке");
-  setText($("pulse-sub"), n ? issues.map((i) => i.text).join(" · ") : "Сервисы работают, оповещений нет");
-
-  const fact = (k, v) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
-  patch($("pulse-facts"), [
-    temp != null ? fact("Процессор", `${Math.round(temp)} °C`) : "",
-    fullest ? fact("Самый полный диск", `${fmtNumber(fullest.percent)} % <small>${esc(fullest.mount)}</small>`) : "",
-    fact("Оповещения Grafana", alerts == null ? "н/д" : alerts.length ? String(alerts.length) : "нет"),
-    fact("Сервисы работают", `${docker.running} из ${docker.total}`),
-  ].join(""));
+  // Плашка только при проблемах: цифры «всё ок» и так видны в карточках ниже.
+  pulse.hidden = !n;
+  if (!n) return;
+  pulse.className = `pulse pulse--${bad ? "bad" : "warn"}`;
+  setText($("pulse-title"), bad ? "Есть проблема" : `Есть ${n} ${plural(n, ["замечание", "замечания", "замечаний"])}`);
+  setText($("pulse-sub"), issues.map((i) => i.text).join(" · "));
 }
 
 async function fetchMetrics() {
