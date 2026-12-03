@@ -69,28 +69,41 @@ DOT = {"running": "🟢", "stopped": "⚪", "mixed": "🟡", "unhealthy": "🔴"
 STATUS = {"running": "работает", "stopped": "выключен", "mixed": "частично", "unhealthy": "ошибка"}
 
 
+def _btn(text, data, style=None):
+    b = {"text": text, "callback_data": data[:64]}
+    if style:
+        b["style"] = style
+    return {"type": "button", "button": b}
+
+
 def main_view(deadline, note=""):
     st = stacks()
     up = sum(s["status"] == "running" for s in st)
-    md = (f"# 🐳 Docker-стеки\n\nРаботают **{up} из {len(st)}**. "
-          f"Панель закроется в **{time.strftime('%H:%M', time.localtime(deadline))}**, "
-          "пока она открыта, Claude на паузе.")
+    blocks = [
+        {"type": "heading", "size": 2, "text": "🐳 Docker-стеки"},
+        {"type": "paragraph", "text": [
+            "Работают ", {"type": "bold", "text": f"{up} из {len(st)}"},
+            ". Панель закроется в ", {"type": "bold", "text": time.strftime("%H:%M", time.localtime(deadline))},
+            ", пока она открыта, Claude на паузе."]},
+    ]
     if note:
-        md += f"\n\n> {note}"
-    rows = []
-    for s in st:  # как на сайте: название (подробности), Вкл/Выкл, перезапуск
+        blocks.append({"type": "blockquote", "blocks": [{"type": "paragraph", "text": note}]})
+    # Таблица, а не кнопки под сообщением: в ней название ровно по левому краю.
+    cells = []
+    for s in st:
         n = s["name"]
-        row = [{"text": f"{DOT.get(s['status'], '🟡')} {n}", "callback_data": f"s:{n}"[:64]}]
-        if n not in NO_TOUCH:
-            if s["status"] == "running":
-                row.append({"text": "Выкл", "callback_data": f"off:{n}:h"[:64], "style": "danger"})
-            else:
-                row.append({"text": "Вкл", "callback_data": f"on:{n}:h"[:64], "style": "success"})
-            row.append({"text": "↻", "callback_data": f"re:{n}:h"[:64], "style": "primary"})
-        rows.append(row)
-    rows.append([{"text": "Обновить", "callback_data": "home", "style": "primary"},
-                 {"text": "Закрыть", "callback_data": "close"}])
-    return {"markdown": md}, {"inline_keyboard": rows}
+        row = [{"text": [DOT.get(s["status"], "🟡") + " ", _btn(n, f"s:{n}", "link")], "align": "left", "valign": "middle"}]
+        if n in NO_TOUCH:
+            row += [{"align": "center", "valign": "middle"}] * 2  # пустые ячейки
+        else:
+            row.append({"text": _btn("Выкл", f"off:{n}:h", "danger") if s["status"] == "running"
+                        else _btn("Вкл", f"on:{n}:h", "success"), "align": "center", "valign": "middle"})
+            row.append({"text": _btn("Рестарт", f"re:{n}:h", "primary"), "align": "center", "valign": "middle"})
+        cells.append(row)
+    blocks.append({"type": "table", "cells": cells, "is_compact": True})
+    blocks.append({"type": "buttons", "align": "center", "buttons": [
+        _btn("Обновить", "home", "primary")["button"], _btn("Закрыть", "close")["button"]]})
+    return {"blocks": blocks}, {"inline_keyboard": []}
 
 
 def stack_view(name, note=""):
