@@ -77,8 +77,17 @@ def main_view(deadline, note=""):
           "пока она открыта, Claude на паузе.")
     if note:
         md += f"\n\n> {note}"
-    btns = [{"text": f"{DOT.get(s['status'], '🟡')} {s['name']}", "callback_data": f"s:{s['name']}"[:64]} for s in st]
-    rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    rows = []
+    for s in st:  # как на сайте: название (подробности), Вкл/Выкл, перезапуск
+        n = s["name"]
+        row = [{"text": f"{DOT.get(s['status'], '🟡')} {n}", "callback_data": f"s:{n}"[:64]}]
+        if n not in NO_TOUCH:
+            if s["status"] == "running":
+                row.append({"text": "Выкл", "callback_data": f"off:{n}:h"[:64], "style": "danger"})
+            else:
+                row.append({"text": "Вкл", "callback_data": f"on:{n}:h"[:64], "style": "success"})
+            row.append({"text": "↻", "callback_data": f"re:{n}:h"[:64], "style": "primary"})
+        rows.append(row)
     rows.append([{"text": "Обновить", "callback_data": "home", "style": "primary"},
                  {"text": "Закрыть", "callback_data": "close"}])
     return {"markdown": md}, {"inline_keyboard": rows}
@@ -153,13 +162,14 @@ def main():
                 if data == "close":
                     tg("answerCallbackQuery", callback_query_id=q["id"])
                     return
-                kind, _, name = data.partition(":")
+                kind, _, rest = data.partition(":")
+                name, _, where = rest.partition(":")  # where == "h" — нажато в общем списке
                 note = ""
                 if kind in ("on", "off", "re"):
                     note = act(name, kind)
                     time.sleep(3)
                 tg("answerCallbackQuery", callback_query_id=q["id"], text=note[:200])
-                rich, kb = stack_view(name, note) if name else main_view(deadline)
+                rich, kb = stack_view(name, note) if name and not where else main_view(deadline, note)
                 tg("editMessageText", chat_id=CHAT, message_id=msg_id, rich_message=rich, reply_markup=kb)
     finally:
         if offset:  # подтверждаем прочитанное, чтобы Claude не получил нажатия кнопок
