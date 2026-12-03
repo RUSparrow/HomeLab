@@ -1,0 +1,9 @@
+[Unit]
+Description=Telegram: Docker panel for 5 minutes (pauses the Claude Telegram plugin)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/HomeLab/tools/claude-telegram/panel.py
+# Страховка: плагин Claude размораживается, даже если панель упала или зависла.
+ExecStopPost=/bin/sh -c 'kill -CONT $(cat %h/.claude/channels/telegram/bot.pid) 2>/dev/null; true'
+RuntimeMaxSec=330

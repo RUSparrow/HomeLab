@@ -64,4 +64,5 @@ required_secrets:
 user_units:
   - tools/claude-rc/claude-rc.service
   - tools/claude-telegram/claude-telegram.service
+  - tools/claude-telegram/tg-panel.service
   - tools/graphify-watch/graphify-watch.service
