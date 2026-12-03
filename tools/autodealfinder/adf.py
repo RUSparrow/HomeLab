@@ -411,6 +411,10 @@ def main():
         threading.Thread(target=crawl_safe, daemon=True).start()
     last_crawl_day = kv_get("market_crawled", "")[:10]
     while True:
+        q_from, q_to = CFG["quiet_hours"]
+        if q_from <= datetime.now().hour < q_to:  # ночью не опрашиваем ss.com
+            time.sleep(60)
+            continue
         try:
             poll_rss()
         except Exception:

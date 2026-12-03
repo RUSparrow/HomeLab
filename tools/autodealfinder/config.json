@@ -13,7 +13,8 @@
   "market_days": 45,
   "rss_every_sec": 120,
   "request_gap_sec": 3,
-  "crawl_hour": 4,
+  "crawl_hour": 8,
+  "quiet_hours": [0, 8],
   "max_pages_per_brand": 80,
   "skip_words": [
     "на запчасти",
