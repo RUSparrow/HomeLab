@@ -344,6 +344,52 @@
             cmd: "{{ homelab_home }}/.local/bin/uv tool install graphifyy --with watchdog"
             creates: "{{ homelab_home }}/.local/bin/graphify"
 
+        - name: Node 22 и 24 через nvm (системный Node 18 слишком старый для ИИ-инструментов)
+          become: true
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.shell:
+            cmd: |
+              test -s ~/.nvm/nvm.sh || curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+              . ~/.nvm/nvm.sh && nvm install {{ item }}
+            creates: "{{ homelab_home }}/.nvm/versions/node/{{ item }}"
+          loop: [v22.23.2, v24.23.0]
+
+        - name: agent-desktop (управление окнами GNOME) и REA (реверс-инжиниринг, MCP для Claude)
+          become: true
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.shell:
+            cmd: |
+              export PATH={{ node22 }}/bin:$PATH
+              npm install -g agent-desktop rea-agents
+              cd /tmp && rea setup --client claude_code --yes
+              # MCP — явным Node 22: у службы Claude в PATH системный Node 18
+              {{ homelab_home }}/.local/bin/claude mcp remove --scope user rea || true
+              {{ homelab_home }}/.local/bin/claude mcp add --scope user rea -- {{ node22 }}/bin/node {{ node22 }}/lib/node_modules/rea-agents/scripts/rea.mjs mcp
+            creates: "{{ node22 }}/bin/rea"
+          vars: { node22: "{{ homelab_home }}/.nvm/versions/node/v22.23.2" }
+
+        - name: Skills для Claude — diagram-design (схемы) и lumina-sfx (звуки)
+          become: true
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.shell:
+            cmd: |
+              export PATH={{ homelab_home }}/.nvm/versions/node/v22.23.2/bin:$PATH
+              cd /tmp && npx -y skills add {{ item.repo }} -g -y
+            creates: "{{ homelab_home }}/.claude/skills/{{ item.name }}"
+          loop:
+            - { repo: cathrynlavery/diagram-design, name: diagram-design }
+            - { repo: LuminaBench/lumina-sfx, name: lumina-sfx }
+
+        - name: Paperclip (ИИ-агенты как компания, сайт :8090)
+          become: true
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.shell:
+            cmd: |
+              umask 022   # иначе установщик Copilot падает: «unsafe permissions»
+              export PATH={{ homelab_home }}/.nvm/versions/node/v24.23.0/bin:$PATH
+              npm install -g --allow-scripts=@embedded-postgres/linux-x64,opencode-ai,ssh2,protobufjs,cpu-features,@paperclipai/server paperclipai
+            creates: "{{ homelab_home }}/.nvm/versions/node/v24.23.0/bin/paperclipai"
+
         - name: Playwright для Claude (смотреть сайты в браузере без экрана)
           become: true
           become_user: "{{ homelab_user }}"
@@ -410,4 +456,5 @@
           - "3. Telegram для Claude: токен в ~/.claude/channels/telegram/.env, привязка через /telegram:access (см. tools/claude-telegram/README.md)."
           - "4. Plex: откройте http://<сервер>:32400/web и привяжите к аккаунту; библиотеку восстановите из бэкапа /var/lib/plexmediaserver."
           - "5. Данные из бэкапа: games/minecraft/data, tools/syncthing/data, web/business-card/profile.json."
-          - "6. Диски: впишите UUID в group_vars/all.yml (data_disks) и запустите --tags storage."
+          - "6. Paperclip: первый запуск и настройка — tools/paperclip/README.md."
+          - "7. Диски: впишите UUID в group_vars/all.yml (data_disks) и запустите --tags storage."

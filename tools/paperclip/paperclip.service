@@ -1,0 +1,17 @@
+# Paperclip — ИИ-агенты как компания (задачи, оргструктура, бюджеты). github.com/paperclipai/paperclip
+# Слушает 172.17.0.1:3110 (адрес docker0: снаружи не виден, шлюз ходит через host.docker.internal),
+# сайт https://spalab.duckdns.org:8090 (/paperclip). Вход по паролю (режим authenticated).
+# Данные и конфиг — ~/.paperclip (не в git). Агенты используют claude CLI с подпиской пользователя.
+[Unit]
+Description=Paperclip (AI agents company)
+After=network-online.target
+
+[Service]
+UMask=0022
+Environment=PATH=%h/.nvm/versions/node/v24.23.0/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.nvm/versions/node/v24.23.0/bin/paperclipai run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

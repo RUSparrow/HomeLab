@@ -38,10 +38,11 @@ ansible-playbook install-homelab.yml -K
 3. **Telegram-бот Claude** — токен в `~/.claude/channels/telegram/.env`, привязка `/telegram:access`.
 4. **Plex** — привязать к аккаунту, библиотеку восстановить из бэкапа `/var/lib/plexmediaserver`.
 5. **Данные из бэкапа** — мир Minecraft, Syncthing, база PriceFinder (по желанию: она пересобирается поиском).
+6. **Paperclip** — первый запуск и правка конфига: `tools/paperclip/README.md`.
 
 ## HTTPS сайтов
 
-Сайты 8080–8088 работают по HTTPS с сертификатом Let's Encrypt на имя из `web/gateway/tls.conf`
+Сайты 8080–8090 работают по HTTPS с сертификатом Let's Encrypt на имя из `web/gateway/tls.conf`
 (DuckDNS-имя, указывающее на LAN-адрес). Выпускает и продлевает `web/gateway/renew-cert.sh`
 (DNS-проверка через токен DuckDNS, порты наружу не нужны) по таймеру `homelab-cert.timer`.
 Без токена ставится временный самоподписанный сертификат — шлюз стартует, браузер предупредит.

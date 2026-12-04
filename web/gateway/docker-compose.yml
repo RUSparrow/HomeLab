@@ -16,6 +16,8 @@ services:
       - "8086:8086"
       - "8087:8087"
       - "8088:8088"
+      - "8089:8089"
+      - "8090:8090"
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro
@@ -34,6 +36,7 @@ services:
       - server-monitor
       - price-watcher
       - textcheck
+      - aperisolve
     restart: unless-stopped
 
 networks:
@@ -46,3 +49,6 @@ networks:
   textcheck:
     external: true
     name: textcheck_default
+  aperisolve:
+    external: true
+    name: aperisolve_default

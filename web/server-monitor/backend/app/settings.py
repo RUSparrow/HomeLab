@@ -18,6 +18,11 @@ AMNEZIA_CLIENT_NAMES = {
 }
 
 DOCKER_DESCRIPTIONS = {
+    "aperisolve-web": "AperiSolve (:8089): поиск скрытых данных в картинках",
+    "aperisolve-worker": "AperiSolve: анализаторы (zsteg, binwalk…), без интернета",
+    "aperisolve-cron": "AperiSolve: чистка старых результатов",
+    "aperisolve-postgres": "AperiSolve: база",
+    "aperisolve-redis": "AperiSolve: очередь задач",
     "alloy": "Сбор логов и телеметрии",
     "autodealfinder": "Выгодные авто с ss.com → Telegram",
     "amnezia-awg2": "VPN-сервер Amnezia",
