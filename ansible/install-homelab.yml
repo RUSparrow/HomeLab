@@ -140,6 +140,18 @@
             state: mounted
           when: data_disks | length > 0
 
+        # Сайт «Файлы» (:8088) пишет в медиатеку от uid {{ homelab_user }}; mergerfs проверяет права
+        # по группам хоста и кэширует их до перезапуска, поэтому ещё и ACL прямо на дисках.
+        - name: "{{ homelab_user }} в группе plex"
+          ansible.builtin.user: { name: "{{ homelab_user }}", groups: plex, append: true }
+
+        - name: Запись на медиадиски для сайта «Файлы» (ACL, наследуется новыми файлами)
+          ansible.builtin.shell: |
+            setfacl -R -m u:{{ homelab_user }}:rwX "{{ item.path }}"
+            find "{{ item.path }}" -type d -exec setfacl -d -m u:{{ homelab_user }}:rwX {} +
+          loop: "{{ data_disks }}"
+          changed_when: false
+
     # ------------------------------------------------------------------
     - name: Samba — общая папка медиатеки в локальной сети
       tags: [samba]

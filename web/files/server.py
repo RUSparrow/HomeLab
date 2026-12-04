@@ -9,6 +9,7 @@ import json
 import mimetypes
 import os
 import posixpath
+import shutil
 import subprocess
 import threading
 import time
@@ -17,7 +18,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from ops import Ops, OpError
+from ops import MEDIA, Ops, OpError
 
 try:
     import ftp
@@ -82,6 +83,8 @@ class Snapshot:
             code, path = entry[:2], entry[3:]
             if code[0] == "R":
                 i += 1  # следующий элемент — старое имя
+            if path.startswith(MEDIA + "/"):
+                continue   # медиадиски не в git — «новый» на каждом фильме не нужен
             key = "?" if code == "??" else (code[1].strip() or code[0])
             self.marks[path] = MARKS.get(key, "изменён")
         log = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h%x00%s%x00%ct"], capture_output=True).stdout
@@ -401,13 +404,24 @@ class Handler(BaseHTTPRequestHandler):
             full = os.path.join(REPO, path)
             if not snap.visible(path) or not os.path.isfile(full):
                 return self.not_found(snap)
-            with open(full, "rb") as fh:
-                data = fh.read()
             ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype in ("application/json", "application/javascript"):
                 ctype = "text/plain; charset=utf-8"   # код из репозитория — показать, а не выполнить
+            # Потоком, а не целиком в память: фильмы с медиадисков весят десятки гигабайт.
             # sandbox: SVG и прочее из репозитория не может выполнить скрипт на этом сайте
-            return self.send(200, data, ctype, {"Content-Security-Policy": "sandbox"})
+            self.send_response(200)
+            for k, v in (("Content-Type", ctype), ("Content-Length", str(os.path.getsize(full))),
+                         ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                         ("Content-Security-Policy", "sandbox")):
+                self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                with open(full, "rb") as fh:
+                    try:
+                        shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass   # скачивание отменили
+            return
         return self.not_found(snap)
 
 

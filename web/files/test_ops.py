@@ -56,6 +56,38 @@ class OpsTest(unittest.TestCase):
         self.assertTrue(self.exists("a.txt"))
         self.assertEqual(self.ops.trash_list(), [])
 
+    def test_media_trash_on_media_disk(self):
+        write(self.r, "Медиа/film.mkv", "f")
+        self.ops.delete(["Медиа/film.mkv"])
+        self.assertTrue(os.listdir(os.path.join(self.r, "Медиа", ".trash")))   # корзина на медиадиске
+        self.assertFalse(os.path.isdir(os.path.join(self.r, ".trash")))
+        item = self.ops.trash_list()[0]
+        self.assertEqual(item["path"], "Медиа/film.mkv")
+        self.ops.restore(item["id"])
+        self.assertTrue(self.exists("Медиа/film.mkv"))
+        self.ops.delete(["Медиа/film.mkv"])
+        self.assertEqual(self.ops.purge(max_age_days=0, now=time.time() + 1), 1)
+        self.assertEqual(self.ops.trash_list(), [])
+
+    def test_media_root_and_crossing_refused(self):
+        write(self.r, "Медиа/film.mkv", "f")
+        for call in (lambda: self.ops.delete(["Медиа"]), lambda: self.ops.rename("Медиа", "x"),
+                     lambda: self.ops.move(["Медиа"], "docs")):
+            with self.assertRaisesRegex(ops.OpError, "Медиа"):
+                call()
+        with self.assertRaisesRegex(ops.OpError, "переносить нельзя"):
+            self.ops.move(["Медиа/film.mkv"], "docs")
+        with self.assertRaisesRegex(ops.OpError, "переносить нельзя"):
+            self.ops.move(["a.txt"], "Медиа")
+        os.mkdir(os.path.join(self.r, "Медиа", "Serials"))
+        self.assertEqual(self.ops.move(["Медиа/film.mkv"], "Медиа/Serials"), ["Медиа/Serials/film.mkv"])
+
+    def test_media_upload_temp_on_media_disk(self):
+        os.mkdir(os.path.join(self.r, "Медиа"))
+        self.ops.upload("Медиа", "new.mkv", io.BytesIO(b"abc"), 3)
+        self.assertTrue(self.exists("Медиа/new.mkv"))
+        self.assertTrue(os.path.isdir(os.path.join(self.r, "Медиа", ".trash", "uploads")))
+
     def test_delete_folder_with_hidden_files_refused(self):
         with self.assertRaisesRegex(ops.OpError, "скрыт"):
             self.ops.delete(["svc"])

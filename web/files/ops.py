@@ -10,6 +10,7 @@ import time
 import uuid
 
 TRASH = ".trash"
+MEDIA = "Медиа"   # медиадиски (/mnt/media), смонтированы внутрь проекта; у них своя корзина на тех же дисках
 CHUNK = 1024 * 1024
 
 
@@ -22,6 +23,10 @@ def _clean(raw):
     if any(p == ".." for p in parts):
         raise OpError("Путь выходит за пределы проекта")
     return "/".join(parts)
+
+
+def _in_media(rel):
+    return rel == MEDIA or rel.startswith(MEDIA + "/")
 
 
 def _check_name(name):
@@ -37,6 +42,11 @@ class Ops:
     def __init__(self, repo):
         self.repo = repo
         self.trash = os.path.join(repo, TRASH)
+        self.media_trash = os.path.join(repo, MEDIA, TRASH)
+
+    def _trash_for(self, rel):
+        """Корзина на том же диске, что и файл: фильм на 70 ГБ уходит туда мгновенно, без копирования."""
+        return self.media_trash if _in_media(rel) else self.trash
 
     # ---------- проверки ----------
     def _git(self, *args):
@@ -66,6 +76,8 @@ class Ops:
         rel = _clean(raw)
         if not rel or self._hidden(rel) or not os.path.lexists(self._full(rel)):
             raise OpError(f"Нет такого файла или папки: {raw}")
+        if rel == MEDIA:
+            raise OpError("Папка «Медиа» — это диски сервера, её саму менять нельзя")
         return rel
 
     def _folder(self, raw):
@@ -93,63 +105,70 @@ class Ops:
             if self._has_hidden_inside(rel):
                 raise OpError(f"В папке «{rel}» есть скрытые файлы (секреты или данные сервиса) — удалять её отсюда нельзя")
         for rel in rels:
+            trash = self._trash_for(rel)
             item = f"{int(time.time() * 1000)}-{uuid.uuid4().hex[:6]}"
-            dest = os.path.join(self.trash, item, "files", rel)
+            dest = os.path.join(trash, item, "files", rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with open(os.path.join(self.trash, item, "meta.json"), "w") as f:
+            with open(os.path.join(trash, item, "meta.json"), "w") as f:
                 json.dump({"path": rel, "deleted_at": time.time()}, f, ensure_ascii=False)
             shutil.move(self._full(rel), dest)
         return rels
 
     def trash_list(self):
         items = []
-        if not os.path.isdir(self.trash):
-            return items
-        for item in os.listdir(self.trash):
+        for trash in (self.trash, self.media_trash):
+            if os.path.isdir(trash):
+                items += self._trash_items(trash)
+        return sorted(items, key=lambda i: -i["deleted_at"])
+
+    def _trash_items(self, trash):
+        items = []
+        for item in os.listdir(trash):
             try:
-                with open(os.path.join(self.trash, item, "meta.json")) as f:
+                with open(os.path.join(trash, item, "meta.json")) as f:
                     meta = json.load(f)
             except (OSError, ValueError):
                 continue
-            src = os.path.join(self.trash, item, "files", meta["path"])
+            src = os.path.join(trash, item, "files", meta["path"])
             size = None
             if os.path.isfile(src):
                 size = os.path.getsize(src)
             items.append({"id": item, "path": meta["path"], "deleted_at": meta["deleted_at"],
                           "dir": os.path.isdir(src), "size": size})
-        return sorted(items, key=lambda i: -i["deleted_at"])
+        return items
 
     def _item(self, item_id):
         item = _clean(item_id)
         if not item or "/" in item:
             raise OpError("Нет такого элемента в корзине")
-        meta_file = os.path.join(self.trash, item, "meta.json")
-        if not os.path.isfile(meta_file):
-            raise OpError("Нет такого элемента в корзине")
-        with open(meta_file) as f:
-            return item, json.load(f)
+        for trash in (self.trash, self.media_trash):
+            meta_file = os.path.join(trash, item, "meta.json")
+            if os.path.isfile(meta_file):
+                with open(meta_file) as f:
+                    return os.path.join(trash, item), json.load(f)
+        raise OpError("Нет такого элемента в корзине")
 
     def restore(self, item_id):
-        item, meta = self._item(item_id)
+        where, meta = self._item(item_id)
         rel = meta["path"]
         if os.path.lexists(self._full(rel)):
             raise OpError(f"На месте «{rel}» уже есть файл или папка — переименуйте его сначала")
         os.makedirs(os.path.dirname(self._full(rel)) or self.repo, exist_ok=True)
-        shutil.move(os.path.join(self.trash, item, "files", rel), self._full(rel))
-        shutil.rmtree(os.path.join(self.trash, item))
+        shutil.move(os.path.join(where, "files", rel), self._full(rel))
+        shutil.rmtree(where)
         return rel
 
     def purge(self, max_age_days=30, now=None, item_id=None):
         """Стереть из корзины: один элемент или всё старше max_age_days."""
         now = now or time.time()
         if item_id:
-            item, _ = self._item(item_id)
-            shutil.rmtree(os.path.join(self.trash, item))
+            where, _ = self._item(item_id)
+            shutil.rmtree(where)
             return 1
         gone = 0
         for it in self.trash_list():
             if now - it["deleted_at"] > max_age_days * 86400:
-                shutil.rmtree(os.path.join(self.trash, it["id"]))
+                shutil.rmtree(self._item(it["id"])[0])
                 gone += 1
         return gone
 
@@ -161,6 +180,9 @@ class Ops:
         for rel in rels:
             if folder == rel or folder.startswith(rel + "/"):
                 raise OpError(f"Нельзя перенести «{rel}» в саму себя")
+            if _in_media(folder) != _in_media(rel):
+                # Другой диск: это копирование на десятки гигабайт, а системный диск маленький
+                raise OpError("Между проектом и «Медиа» переносить нельзя: скачайте и загрузите файл")
             target = self._target(folder, os.path.basename(rel))
             if target == rel:
                 continue
@@ -228,7 +250,7 @@ class Ops:
         while os.path.lexists(self._full(f"{parent}/{final}" if parent else final)):
             final, n = f"{stem} ({n}){ext}", n + 1
         target = self._target(parent, final)
-        tmp_dir = os.path.join(self.trash, "uploads")
+        tmp_dir = os.path.join(self._trash_for(parent), "uploads")   # тот же диск, что и папка
         os.makedirs(tmp_dir, exist_ok=True)
         tmp = os.path.join(tmp_dir, uuid.uuid4().hex)
         left = length
