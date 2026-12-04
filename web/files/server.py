@@ -32,6 +32,7 @@ SNAPSHOT_TTL = 5  # секунд: чаще git не дёргаем
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
 TRASH_DAYS = 30
+MEDIA_TRASH_DAYS = 1   # фильмы большие: место на медиадисках нужно быстро вернуть
 # Подсказки кода — локальная модель в Ollama (tools/ollama). Контекст короткий: процессор слабый.
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
 AI_MODEL = os.environ.get("AI_MODEL", "qwen2.5-coder:1.5b-base")
@@ -198,7 +199,7 @@ def page(title, path, body, snap, folder=None):
   <nav class="crumbs" aria-label="Путь">{crumbs(path)}</nav>
 </header>
 <main>{body}</main>
-<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней.</p>
+<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней, из «Медиа» — {MEDIA_TRASH_DAYS} день.</p>
 <script>document.querySelectorAll(".lab-bar [data-port]:not([aria-current])").forEach((a) => {{ a.href = `${{location.protocol}}//${{location.hostname}}:${{a.dataset.port}}${{a.dataset.path || "/"}}`; }});</script>
 <script src="/static/app.js?v=3"></script>
 </body></html>"""
@@ -252,7 +253,7 @@ def trash_body(items):
         f'<td class="num">{human_size(i["size"]) if not i["dir"] else "папка"}</td><td class="num">{when(i["deleted_at"])}</td>'
         f'<td class="num"><button type="button" class="btn btn--small" data-restore>Восстановить</button> '
         f'<button type="button" class="btn btn--small btn--danger" data-purge>Стереть</button></td></tr>' for i in items)
-    return f"""<div class="bar"><a class="btn" href="/">← К файлам</a><span class="bar__sel">Удалённое хранится {TRASH_DAYS} дней, потом стирается само.</span>
+    return f"""<div class="bar"><a class="btn" href="/">← К файлам</a><span class="bar__sel">Удалённое хранится {TRASH_DAYS} дней (из «Медиа» — {MEDIA_TRASH_DAYS} день), потом стирается само.</span>
   <button type="button" class="btn btn--danger" id="purge-all">Очистить корзину</button></div>
 <table class="list" id="trash"><thead><tr><th>Что и откуда</th><th class="num">Размер</th><th class="num">Удалено</th><th></th></tr></thead><tbody>{rows}</tbody></table>"""
 
@@ -544,10 +545,10 @@ Handler.do_PUT = do_PUT
 def _purge_loop():
     while True:
         try:
-            OPS.purge(TRASH_DAYS)
+            OPS.purge(TRASH_DAYS, media_days=MEDIA_TRASH_DAYS)
         except OSError:
             pass
-        time.sleep(6 * 3600)
+        time.sleep(3600)   # раз в час: корзина «Медиа» — сутки
 
 
 if __name__ == "__main__":

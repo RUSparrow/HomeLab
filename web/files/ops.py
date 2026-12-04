@@ -158,8 +158,8 @@ class Ops:
         shutil.rmtree(where)
         return rel
 
-    def purge(self, max_age_days=30, now=None, item_id=None):
-        """Стереть из корзины: один элемент или всё старше max_age_days."""
+    def purge(self, max_age_days=30, now=None, item_id=None, media_days=None):
+        """Стереть из корзины: один элемент или всё старше max_age_days (из «Медиа» — старше media_days)."""
         now = now or time.time()
         if item_id:
             where, _ = self._item(item_id)
@@ -167,7 +167,8 @@ class Ops:
             return 1
         gone = 0
         for it in self.trash_list():
-            if now - it["deleted_at"] > max_age_days * 86400:
+            days = media_days if media_days is not None and _in_media(it["path"]) else max_age_days
+            if now - it["deleted_at"] > days * 86400:
                 shutil.rmtree(self._item(it["id"])[0])
                 gone += 1
         return gone

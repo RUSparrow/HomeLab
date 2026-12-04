@@ -69,6 +69,13 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(self.ops.purge(max_age_days=0, now=time.time() + 1), 1)
         self.assertEqual(self.ops.trash_list(), [])
 
+    def test_media_trash_kept_one_day(self):
+        write(self.r, "Медиа/film.mkv", "f")
+        self.ops.delete(["Медиа/film.mkv", "a.txt"])
+        two_days = time.time() + 2 * 86400
+        self.assertEqual(self.ops.purge(30, now=two_days, media_days=1), 1)   # фильм стёрт, a.txt ещё лежит
+        self.assertEqual([i["path"] for i in self.ops.trash_list()], ["a.txt"])
+
     def test_media_root_and_crossing_refused(self):
         write(self.r, "Медиа/film.mkv", "f")
         for call in (lambda: self.ops.delete(["Медиа"]), lambda: self.ops.rename("Медиа", "x"),
