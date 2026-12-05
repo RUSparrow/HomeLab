@@ -46,6 +46,7 @@ DOCKER_DESCRIPTIONS = {
     "smartctl-exporter": "Метрики состояния дисков",
     "syncthing": "Синхронизация файлов",
     "homeassistant": "Home Assistant (:8123): умный дом — свет и питание ПК, MCP для Claude",
+    "tailscale": "Tailscale Funnel: HTTPS-адрес *.ts.net для MCP-сервера Home Assistant (Claude)",
     "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
     "websites": "Веб-шлюз для сайтов",
