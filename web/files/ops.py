@@ -10,7 +10,7 @@ import time
 import uuid
 
 TRASH = ".trash"
-MEDIA = "Медиа"   # медиадиски (/mnt/media), смонтированы внутрь проекта; у них своя корзина на тех же дисках
+MEDIA = "Plex"   # медиадиски (/mnt/media), смонтированы внутрь проекта; у них своя корзина на тех же дисках
 CHUNK = 1024 * 1024
 
 
@@ -77,7 +77,7 @@ class Ops:
         if not rel or self._hidden(rel) or not os.path.lexists(self._full(rel)):
             raise OpError(f"Нет такого файла или папки: {raw}")
         if rel == MEDIA:
-            raise OpError("Папка «Медиа» — это диски сервера, её саму менять нельзя")
+            raise OpError("Папка «Plex» — это медиадиски сервера, её саму менять нельзя")
         return rel
 
     def _folder(self, raw):
@@ -159,7 +159,7 @@ class Ops:
         return rel
 
     def purge(self, max_age_days=30, now=None, item_id=None, media_days=None):
-        """Стереть из корзины: один элемент или всё старше max_age_days (из «Медиа» — старше media_days)."""
+        """Стереть из корзины: один элемент или всё старше max_age_days (из «Plex» — старше media_days)."""
         now = now or time.time()
         if item_id:
             where, _ = self._item(item_id)
@@ -183,7 +183,7 @@ class Ops:
                 raise OpError(f"Нельзя перенести «{rel}» в саму себя")
             if _in_media(folder) != _in_media(rel):
                 # Другой диск: это копирование на десятки гигабайт, а системный диск маленький
-                raise OpError("Между проектом и «Медиа» переносить нельзя: скачайте и загрузите файл")
+                raise OpError("Между проектом и «Plex» переносить нельзя: скачайте и загрузите файл")
             target = self._target(folder, os.path.basename(rel))
             if target == rel:
                 continue

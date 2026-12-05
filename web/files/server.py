@@ -122,7 +122,8 @@ class Snapshot:
                     "mtime": st.st_mtime if st else None,
                     "mark": "удалён" if st is None else self.marks.get(f, ""),
                 }
-        return sorted(entries.values(), key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+        # Папка Plex (медиадиски) всегда первой в корне
+        return sorted(entries.values(), key=lambda e: (bool(prefix) or e["name"] != MEDIA, e["kind"] != "dir", e["name"].lower()))
 
 
 _cache = {"at": 0.0, "snap": None}
@@ -187,7 +188,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=9">
+<link rel="stylesheet" href="/static/style.css?v=10">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <div class="lab-bar">
   <a class="lab-bar__brand" data-port="8080"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1c1d21"/><path d="M7 10h7l2 2h9v11H7z" fill="none" stroke="#fbb26a" stroke-width="2" stroke-linejoin="round"/></svg>HomeLab</a>
@@ -199,9 +200,9 @@ def page(title, path, body, snap, folder=None):
   <nav class="crumbs" aria-label="Путь">{crumbs(path)}</nav>
 </header>
 <main>{body}</main>
-<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней, из «Медиа» — {MEDIA_TRASH_DAYS} день.</p>
+<p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней, из «Plex» — {MEDIA_TRASH_DAYS} день.</p>
 <script>document.querySelectorAll(".lab-bar [data-port]:not([aria-current])").forEach((a) => {{ a.href = `${{location.protocol}}//${{location.hostname}}:${{a.dataset.port}}${{a.dataset.path || "/"}}`; }});</script>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body></html>"""
 
 
@@ -212,14 +213,17 @@ def dir_body(snap, folder, trash_count):
         gone = it["mark"] == "удалён"
         mark = f'<span class="mark mark--{"del" if gone else "new" if it["mark"] == "новый" else "mod"}">{e(it["mark"])}</span>' if it["mark"] else ""
         is_dir = it["kind"] == "dir"
+        pin = full == MEDIA
         ext = "" if is_dir else (posixpath.splitext(it["name"])[1][1:].lower())
         kind = f"Папка · {it['count']} файл." if is_dir else (ext.upper() if ext else "Файл")
         href = f"/browse/{quote(full)}" if is_dir else f"/view/{quote(full)}"
-        name = (f'<i class="ico{" ico--dir" if is_dir else ""}"></i>{e(it["name"])}' if gone
-                else f'<a href="{href}"><i class="ico{" ico--dir" if is_dir else ""}"></i>{e(it["name"])}</a>')
+        ico = f'<i class="ico{" ico--plex" if pin else " ico--dir" if is_dir else ""}"></i>'
+        name = f'{ico}{e(it["name"])}' if gone else f'<a href="{href}">{ico}{e(it["name"])}</a>'
+        if pin:
+            kind = "Медиадиски · " + kind
         rows.append(
             f'<tr class="row{" is-dir" if is_dir else ""}{" is-gone" if gone else ""}" data-path="{e(full)}" data-name="{e(it["name"])}" '
-            f'data-kind="{it["kind"]}" data-ext="{e(ext)}" data-size="{it["size"] or 0}" data-mtime="{it["mtime"] or 0}"{" data-gone" if gone else ""}>'
+            f'data-kind="{it["kind"]}"{" data-pin" if pin else ""} data-ext="{e(ext)}" data-size="{it["size"] or 0}" data-mtime="{it["mtime"] or 0}"{" data-gone" if gone else ""}>'
             f'<td class="name">{name}{mark}</td><td class="type">{e(kind)}</td>'
             f'<td class="num">{human_size(it["size"])}</td><td class="num">{when(it["mtime"])}</td>'
             f'<td class="more"><button type="button" class="dots" aria-label="Действия">⋯</button></td></tr>')
@@ -253,7 +257,7 @@ def trash_body(items):
         f'<td class="num">{human_size(i["size"]) if not i["dir"] else "папка"}</td><td class="num">{when(i["deleted_at"])}</td>'
         f'<td class="num"><button type="button" class="btn btn--small" data-restore>Восстановить</button> '
         f'<button type="button" class="btn btn--small btn--danger" data-purge>Стереть</button></td></tr>' for i in items)
-    return f"""<div class="bar"><a class="btn" href="/">← К файлам</a><span class="bar__sel">Удалённое хранится {TRASH_DAYS} дней (из «Медиа» — {MEDIA_TRASH_DAYS} день), потом стирается само.</span>
+    return f"""<div class="bar"><a class="btn" href="/">← К файлам</a><span class="bar__sel">Удалённое хранится {TRASH_DAYS} дней (из «Plex» — {MEDIA_TRASH_DAYS} день), потом стирается само.</span>
   <button type="button" class="btn btn--danger" id="purge-all">Очистить корзину</button></div>
 <table class="list" id="trash"><thead><tr><th>Что и откуда</th><th class="num">Размер</th><th class="num">Удалено</th><th></th></tr></thead><tbody>{rows}</tbody></table>"""
 
@@ -548,7 +552,7 @@ def _purge_loop():
             OPS.purge(TRASH_DAYS, media_days=MEDIA_TRASH_DAYS)
         except OSError:
             pass
-        time.sleep(3600)   # раз в час: корзина «Медиа» — сутки
+        time.sleep(3600)   # раз в час: корзина «Plex» — сутки
 
 
 if __name__ == "__main__":

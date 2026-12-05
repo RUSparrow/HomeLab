@@ -57,43 +57,43 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(self.ops.trash_list(), [])
 
     def test_media_trash_on_media_disk(self):
-        write(self.r, "Медиа/film.mkv", "f")
-        self.ops.delete(["Медиа/film.mkv"])
-        self.assertTrue(os.listdir(os.path.join(self.r, "Медиа", ".trash")))   # корзина на медиадиске
+        write(self.r, "Plex/film.mkv", "f")
+        self.ops.delete(["Plex/film.mkv"])
+        self.assertTrue(os.listdir(os.path.join(self.r, "Plex", ".trash")))   # корзина на медиадиске
         self.assertFalse(os.path.isdir(os.path.join(self.r, ".trash")))
         item = self.ops.trash_list()[0]
-        self.assertEqual(item["path"], "Медиа/film.mkv")
+        self.assertEqual(item["path"], "Plex/film.mkv")
         self.ops.restore(item["id"])
-        self.assertTrue(self.exists("Медиа/film.mkv"))
-        self.ops.delete(["Медиа/film.mkv"])
+        self.assertTrue(self.exists("Plex/film.mkv"))
+        self.ops.delete(["Plex/film.mkv"])
         self.assertEqual(self.ops.purge(max_age_days=0, now=time.time() + 1), 1)
         self.assertEqual(self.ops.trash_list(), [])
 
     def test_media_trash_kept_one_day(self):
-        write(self.r, "Медиа/film.mkv", "f")
-        self.ops.delete(["Медиа/film.mkv", "a.txt"])
+        write(self.r, "Plex/film.mkv", "f")
+        self.ops.delete(["Plex/film.mkv", "a.txt"])
         two_days = time.time() + 2 * 86400
         self.assertEqual(self.ops.purge(30, now=two_days, media_days=1), 1)   # фильм стёрт, a.txt ещё лежит
         self.assertEqual([i["path"] for i in self.ops.trash_list()], ["a.txt"])
 
     def test_media_root_and_crossing_refused(self):
-        write(self.r, "Медиа/film.mkv", "f")
-        for call in (lambda: self.ops.delete(["Медиа"]), lambda: self.ops.rename("Медиа", "x"),
-                     lambda: self.ops.move(["Медиа"], "docs")):
-            with self.assertRaisesRegex(ops.OpError, "Медиа"):
+        write(self.r, "Plex/film.mkv", "f")
+        for call in (lambda: self.ops.delete(["Plex"]), lambda: self.ops.rename("Plex", "x"),
+                     lambda: self.ops.move(["Plex"], "docs")):
+            with self.assertRaisesRegex(ops.OpError, "Plex"):
                 call()
         with self.assertRaisesRegex(ops.OpError, "переносить нельзя"):
-            self.ops.move(["Медиа/film.mkv"], "docs")
+            self.ops.move(["Plex/film.mkv"], "docs")
         with self.assertRaisesRegex(ops.OpError, "переносить нельзя"):
-            self.ops.move(["a.txt"], "Медиа")
-        os.mkdir(os.path.join(self.r, "Медиа", "Serials"))
-        self.assertEqual(self.ops.move(["Медиа/film.mkv"], "Медиа/Serials"), ["Медиа/Serials/film.mkv"])
+            self.ops.move(["a.txt"], "Plex")
+        os.mkdir(os.path.join(self.r, "Plex", "Serials"))
+        self.assertEqual(self.ops.move(["Plex/film.mkv"], "Plex/Serials"), ["Plex/Serials/film.mkv"])
 
     def test_media_upload_temp_on_media_disk(self):
-        os.mkdir(os.path.join(self.r, "Медиа"))
-        self.ops.upload("Медиа", "new.mkv", io.BytesIO(b"abc"), 3)
-        self.assertTrue(self.exists("Медиа/new.mkv"))
-        self.assertTrue(os.path.isdir(os.path.join(self.r, "Медиа", ".trash", "uploads")))
+        os.mkdir(os.path.join(self.r, "Plex"))
+        self.ops.upload("Plex", "new.mkv", io.BytesIO(b"abc"), 3)
+        self.assertTrue(self.exists("Plex/new.mkv"))
+        self.assertTrue(os.path.isdir(os.path.join(self.r, "Plex", ".trash", "uploads")))
 
     def test_delete_folder_with_hidden_files_refused(self):
         with self.assertRaisesRegex(ops.OpError, "скрыт"):

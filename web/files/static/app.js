@@ -145,6 +145,8 @@
     const { key, dir } = sort;
     const val = (r) => key === "size" || key === "mtime" ? Number(r.dataset[key]) : key === "type" ? r.dataset.ext : r.dataset.name;
     const rs = rows().sort((a, b) => {
+      const pa = "pin" in a.dataset, pb = "pin" in b.dataset;
+      if (pa !== pb) return pa ? -1 : 1;                                  // Plex всегда первым
       const da = a.dataset.kind === "dir", db = b.dataset.kind === "dir";
       if (da !== db) return da ? -1 : 1;                                  // папки всегда сверху
       const va = val(a), vb = val(b);
