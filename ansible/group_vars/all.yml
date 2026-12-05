@@ -40,6 +40,7 @@ compose_projects:
   - web/pricefinder
   - tools/autodealfinder
   - tools/syncthing
+  - tools/homeassistant     # умный дом :8123, сеть host
   - tools/aperisolve        # стеганография :8089; сеть aperisolve_default нужна шлюзу
   - web/gateway
 

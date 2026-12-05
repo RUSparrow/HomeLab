@@ -45,6 +45,7 @@ DOCKER_DESCRIPTIONS = {
     "server-monitor": "Панель мониторинга сервера",
     "smartctl-exporter": "Метрики состояния дисков",
     "syncthing": "Синхронизация файлов",
+    "homeassistant": "Home Assistant (:8123): умный дом — свет и питание ПК, MCP для Claude",
     "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
     "websites": "Веб-шлюз для сайтов",

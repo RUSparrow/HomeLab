@@ -1,0 +1,12 @@
+# Home Assistant :8123 (только LAN/VPN). Сеть host — чтобы находить устройства в сети (mDNS, Wake-on-LAN).
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Tallinn
+    volumes:
+      - ./data:/config
+      - /run/dbus:/run/dbus:ro
