@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Отправить пользователю сообщение в Telegram от бота @sparrow_homelab_bot.
+#   tg-notify "текст"        или        echo "текст" | tg-notify
+# Токен — ~/.claude/channels/telegram/.env, получатель — единственный ID из access.json.
+# Секретов в этом файле нет (репозиторий публичный).
+set -euo pipefail
+dir=~/.claude/channels/telegram
+source "$dir/.env"
+chat_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["allowFrom"][0])' "$dir/access.json")
+text=${1:-$(cat)}
+[[ -n "$text" ]] || { echo "tg-notify: пустой текст" >&2; exit 1; }
+resp=$(curl -s --max-time 15 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+  --data-urlencode "chat_id=${chat_id}" --data-urlencode "text=${text}")
+[[ "$resp" == *'"ok":true'* ]] || { echo "tg-notify: ошибка Telegram: $resp" >&2; exit 1; }

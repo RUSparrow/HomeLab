@@ -449,6 +449,14 @@
             owner: "{{ homelab_user }}"
             force: true
 
+        - name: Команда tg-notify (сообщение пользователю в Telegram)
+          ansible.builtin.file:
+            src: "{{ homelab_path }}/tools/claude-telegram/tg-notify"
+            dest: "{{ homelab_home }}/.local/bin/tg-notify"
+            state: link
+            owner: "{{ homelab_user }}"
+            force: true
+
         - name: Папка пользовательских служб
           ansible.builtin.file:
             path: "{{ homelab_home }}/.config/systemd/user"
