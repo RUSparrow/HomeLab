@@ -1,0 +1,11 @@
+[Unit]
+Description=osta-bot: кнопки «Следить / Забыть» для алертов osta.ee
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/HomeLab/tools/osta-bot/osta_bot.py serve
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -32,8 +32,8 @@
 1. На ПК: `windows/tg-notify.ps1` → `%USERPROFILE%\.claude\tg-notify.ps1`; ключ
    `ssh-keygen -t ed25519 -f %USERPROFILE%\.ssh\homelab_notify -N "" -C "gaming-pc tg-notify"`.
 2. На сервере открытый ключ — в `~/.ssh/authorized_keys` **с ограничением**:
-   `command="/home/sparrow/.local/bin/tg-notify",restrict ssh-ed25519 AAAA... gaming-pc tg-notify`
-   (`restrict` запрещает терминал, проброс портов и т. д.; ключ умеет только отправить уведомление).
+   `command="/home/sparrow/HomeLab/tools/osta-bot/osta-ssh",restrict ssh-ed25519 AAAA... gaming-pc tg-notify`
+   (`restrict` запрещает терминал, проброс портов и т. д.; ключ умеет только уведомление, алерт по лоту и список — см. `tools/osta-bot/README.md`).
 3. В `%USERPROFILE%\.claude\CLAUDE.md` на ПК — раздел про `tg-notify`, чтобы о нём знала любая сессия.
 
 Сервер ищется по имени `spalab.duckdns.org` (указывает на адрес в локальной сети), так что вне дома нужен VPN.

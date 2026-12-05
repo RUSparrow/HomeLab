@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Принудительная команда для SSH-ключа игрового ПК (authorized_keys: command="…/osta-ssh",restrict).
+# Ключ умеет только это:
+#   ssh srv              — текст из stdin → tg-notify (обычное уведомление, как раньше)
+#   ssh srv alert <лот>  — текст из stdin → алерт osta-bot с кнопками «Следить / Забыть»
+#   ssh srv list         — JSON выбранного: {"watch": [...], "forget": [...]}
+set -euo pipefail
+read -r -a cmd <<< "${SSH_ORIGINAL_COMMAND:-}"
+bot=/home/sparrow/HomeLab/tools/osta-bot/osta_bot.py
+case "${cmd[0]:-}" in
+  "")    exec /home/sparrow/.local/bin/tg-notify ;;
+  alert) [[ ${#cmd[@]} -eq 2 && ${cmd[1]} =~ ^[0-9]{4,12}$ ]] || { echo "usage: alert <лот>" >&2; exit 2; }
+         exec python3 "$bot" send "${cmd[1]}" ;;
+  list)  exec python3 "$bot" list ;;
+  *)     echo "osta-ssh: разрешено только: (пусто) | alert <лот> | list" >&2; exit 2 ;;
+esac

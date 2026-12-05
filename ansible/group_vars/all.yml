@@ -59,6 +59,7 @@ required_secrets:
   - { file: vpn/duckdns/.env, example: vpn/duckdns/.env.example, what: "токен DuckDNS" }
   - { file: web/pricefinder/.env, example: web/pricefinder/.env.example, what: "пароль базы PriceFinder (любой, манифест сам задаст его в PostgreSQL)" }
   - { file: tools/autodealfinder/.env, example: tools/autodealfinder/.env.example, what: "токен бота AutoDealFinder" }
+  - { file: tools/osta-bot/.env, example: tools/osta-bot/.env.example, what: "токен бота лотов osta.ee (отдельный бот от @BotFather)" }
   - { file: tools/aperisolve/.env, example: tools/aperisolve/.env.example, what: "пароли базы и Redis AperiSolve (любые случайные: openssl rand -hex 16)" }
   - { file: monitoring/grafana/.env, example: monitoring/grafana/.env.example, what: "токен Telegram-бота для оповещений Grafana (тот же, что у @sparrow_homelab_bot)" }
 
@@ -67,5 +68,6 @@ user_units:
   - tools/claude-rc/claude-rc.service
   - tools/claude-telegram/claude-telegram.service
   - tools/claude-telegram/tg-panel.service
+  - tools/osta-bot/osta-bot.service
   - tools/graphify-watch/graphify-watch.service
   - tools/paperclip/paperclip.service
