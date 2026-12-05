@@ -64,6 +64,7 @@
           - python3-debian       # для deb822_repository (репозиторий Plex)
           - acl                  # Ansible нужен, чтобы выполнять задачи от пользователя postgres
           - nodejs               # Playwright — браузер, которым Claude смотрит сайты
+          - openjdk-25-jdk-headless   # Ghidra 12.2 для REA (декомпиляция)
           - npm
           - smartmontools
           - lm-sensors
@@ -366,19 +367,37 @@
             creates: "{{ homelab_home }}/.nvm/versions/node/{{ item }}"
           loop: [v22.23.2, v24.23.0]
 
-        - name: agent-desktop (управление окнами GNOME) и REA (реверс-инжиниринг, MCP для Claude)
+        - name: agent-desktop (управление окнами GNOME)
+          become: true
+          become_user: "{{ homelab_user }}"
+          environment: { PATH: "{{ homelab_home }}/.nvm/versions/node/v22.23.2/bin:/usr/bin:/bin" }   # npm запускается через «env node»
+          ansible.builtin.command:
+            cmd: npm install -g agent-desktop
+            creates: "{{ homelab_home }}/.nvm/versions/node/v22.23.2/bin/agent-desktop"
+
+        - name: Ghidra 12.2 (декомпилятор для REA)
           become: true
           become_user: "{{ homelab_user }}"
           ansible.builtin.shell:
             cmd: |
-              export PATH={{ node22 }}/bin:$PATH
-              npm install -g agent-desktop rea-agents
-              cd /tmp && rea setup --client claude_code --yes
-              # MCP — явным Node 22: у службы Claude в PATH системный Node 18
-              {{ homelab_home }}/.local/bin/claude mcp remove --scope user rea || true
-              {{ homelab_home }}/.local/bin/claude mcp add --scope user rea -- {{ node22 }}/bin/node {{ node22 }}/lib/node_modules/rea-agents/scripts/rea.mjs mcp
-            creates: "{{ node22 }}/bin/rea"
-          vars: { node22: "{{ homelab_home }}/.nvm/versions/node/v22.23.2" }
+              mkdir -p ~/.local/opt && cd /tmp
+              curl -fsSLO https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
+              unzip -q ghidra_12.2_PUBLIC_20261016.zip -d ~/.local/opt && rm ghidra_12.2_PUBLIC_20261016.zip
+            creates: "{{ homelab_home }}/.local/opt/ghidra_12.2_PUBLIC"
+
+        - name: REA (реверс-инжиниринг, MCP для Claude с Ghidra)
+          become: true
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.shell:
+            cmd: |
+              umask 022
+              export PATH={{ node24 }}/bin:$PATH
+              export GHIDRA_INSTALL_DIR={{ homelab_home }}/.local/opt/ghidra_12.2_PUBLIC JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+              npm install -g rea-agents
+              # setup сам пишет MCP в ~/.claude.json: явный Node 24 и пути к Ghidra/JDK
+              cd /tmp && rea setup --client claude_code --skill --yes
+            creates: "{{ node24 }}/bin/rea"
+          vars: { node24: "{{ homelab_home }}/.nvm/versions/node/v24.23.0" }
 
         - name: Skills для Claude — diagram-design (схемы) и lumina-sfx (звуки)
           become: true
