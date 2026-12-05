@@ -40,7 +40,7 @@
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow"><a href="https://spalab.duckdns.org:8080/">← HomeLab</a> · Схема сети</p>
+    <p class="eyebrow"><a href="/">← Панель</a> · Схема сети · <span id="updated">загрузка…</span></p>
     <h1>Как трафик доходит до сервера ProDesk</h1>
 
     <div class="scroll">
@@ -65,6 +65,8 @@
       <rect x="484" y="92" width="168" height="12" rx="2" fill="#0e0e11"/>
       <text x="568" y="101" fill="#878b91" font-size="8" font-family="'Geist Mono', monospace"
             text-anchor="middle" letter-spacing="0.14em">PRODESK · 192.168.0.176</text>
+      <rect x="736" y="92" width="224" height="12" rx="2" fill="#0e0e11"/>
+      <text id="host-load" x="956" y="101" fill="#878b91" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.06em">…</text>
 
       <!-- Стрелки (до узлов) -->
       <!-- Вне дома → роутер -->
@@ -72,7 +74,7 @@
       <!-- Роутер → VPN -->
       <line x1="424" y1="152" x2="496" y2="152" stroke="#fbb26a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
       <!-- VPN → шлюз -->
-      <line x1="584" y1="184" x2="584" y2="344" stroke="#fbb26a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+      <line x1="584" y1="192" x2="584" y2="344" stroke="#fbb26a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
       <!-- Дома → шлюз -->
       <line x1="184" y1="384" x2="496" y2="384" stroke="#878b91" stroke-width="1.2" marker-end="url(#arrow)"/>
       <!-- Шлюз → сайты -->
@@ -109,20 +111,22 @@
       <text x="112" y="174" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">телефон · ноутбук</text>
 
       <!-- Узел: роутер -->
-      <rect x="264" y="120" width="160" height="64" rx="6" fill="#0e0e11"/>
-      <rect x="264" y="120" width="160" height="64" rx="6" fill="rgba(234,234,236,0.03)" stroke="rgba(234,234,236,0.30)" stroke-width="1"/>
-      <rect x="272" y="128" width="40" height="12" rx="2" fill="transparent" stroke="rgba(234,234,236,0.22)" stroke-width="0.8"/>
-      <text x="292" y="137" fill="#878b91" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EDGE</text>
-      <text x="344" y="158" fill="#eaeaec" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Роутер</text>
-      <text x="344" y="174" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">192.168.0.1</text>
+      <rect x="264" y="112" width="160" height="80" rx="6" fill="#0e0e11"/>
+      <rect x="264" y="112" width="160" height="80" rx="6" fill="rgba(234,234,236,0.03)" stroke="rgba(234,234,236,0.30)" stroke-width="1"/>
+      <rect x="272" y="120" width="40" height="12" rx="2" fill="transparent" stroke="rgba(234,234,236,0.22)" stroke-width="0.8"/>
+      <text x="292" y="129" fill="#878b91" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EDGE</text>
+      <text x="344" y="150" fill="#eaeaec" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Роутер</text>
+      <text x="344" y="166" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">192.168.0.1</text>
+      <text id="router-speed" x="344" y="180" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">скорость: …</text>
 
       <!-- Узел: VPN (фокус) -->
-      <rect x="496" y="120" width="176" height="64" rx="6" fill="#0e0e11"/>
-      <rect x="496" y="120" width="176" height="64" rx="6" fill="rgba(251,178,106,0.08)" stroke="#fbb26a" stroke-width="1"/>
-      <rect x="504" y="128" width="32" height="12" rx="2" fill="transparent" stroke="rgba(251,178,106,0.50)" stroke-width="0.8"/>
-      <text x="520" y="137" fill="#fbb26a" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VPN</text>
-      <text x="584" y="158" fill="#eaeaec" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AmneziaWG</text>
-      <text x="584" y="174" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">UDP 45180 · amnezia-awg2</text>
+      <rect x="496" y="112" width="176" height="80" rx="6" fill="#0e0e11"/>
+      <rect x="496" y="112" width="176" height="80" rx="6" fill="rgba(251,178,106,0.08)" stroke="#fbb26a" stroke-width="1"/>
+      <rect x="504" y="120" width="32" height="12" rx="2" fill="transparent" stroke="rgba(251,178,106,0.50)" stroke-width="0.8"/>
+      <text x="520" y="129" fill="#fbb26a" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VPN</text>
+      <text x="584" y="150" fill="#eaeaec" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AmneziaWG</text>
+      <text x="584" y="166" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">UDP 45180 · amnezia-awg2</text>
+      <text id="vpn-peers" x="584" y="180" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">клиенты: …</text>
 
       <!-- Узел: дома -->
       <rect x="40" y="352" width="144" height="64" rx="6" fill="#0e0e11"/>
@@ -139,7 +143,7 @@
       <text x="524" y="361" fill="#fbb26a" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">NGINX</text>
       <text x="584" y="384" fill="#eaeaec" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Шлюз сайтов</text>
       <text x="584" y="400" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">:443 · 8080–8090</text>
-      <text x="584" y="414" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">spalab.duckdns.org</text>
+      <text x="584" y="414" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" id="gw-sites">сайты: …</text>
 
       <!-- Узел: сайты в Docker -->
       <rect x="744" y="344" width="204" height="80" rx="6" fill="#0e0e11"/>
@@ -165,6 +169,15 @@
       <path d="M 820,64 Q 760,96 680,136" fill="none" stroke="rgba(251,178,106,0.50)" stroke-width="1" stroke-dasharray="4,3"/>
       <circle cx="680" cy="136" r="2" fill="#fbb26a"/>
 
+      <!-- Точки статуса: красит JS по /api/metrics -->
+      <circle id="dot-out" cx="170" cy="134" r="4" fill="#4b4d52"><title>Подключения через VPN: …</title></circle>
+      <circle id="dot-router" cx="410" cy="126" r="4" fill="#4b4d52"><title>Интернет (спидтест): …</title></circle>
+      <circle id="dot-vpn" cx="658" cy="126" r="4" fill="#4b4d52"><title>VPN AmneziaWG: …</title></circle>
+      <circle id="dot-home" cx="170" cy="366" r="4" fill="#4b4d52"><title>Домашняя сеть: …</title></circle>
+      <circle id="dot-gw" cx="658" cy="358" r="4" fill="#4b4d52"><title>Шлюз сайтов: …</title></circle>
+      <circle id="dot-sites" cx="934" cy="358" r="4" fill="#4b4d52"><title>Сайты: …</title></circle>
+      <circle id="dot-host" cx="934" cy="494" r="4" fill="#4b4d52"><title>Plex · Syncthing · SSH (fail2ban): …</title></circle>
+
       <!-- Легенда -->
       <line x1="40" y1="608" x2="960" y2="608" stroke="rgba(234,234,236,0.12)" stroke-width="0.8"/>
       <line x1="40" y1="632" x2="72" y2="632" stroke="#fbb26a" stroke-width="1.4"/>
@@ -175,8 +188,60 @@
       <text x="376" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">домашняя сеть</text>
       <rect x="496" y="624" width="16" height="16" rx="3" fill="rgba(251,178,106,0.08)" stroke="#fbb26a" stroke-width="1"/>
       <text x="520" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">ключевые узлы</text>
+      <circle cx="652" cy="632" r="4" fill="#4ade80"/><text x="660" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">работает</text>
+      <circle cx="736" cy="632" r="4" fill="#facc15"/><text x="744" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">внимание</text>
+      <circle cx="820" cy="632" r="4" fill="#f87171"/><text x="828" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">сбой</text>
+      <circle cx="884" cy="632" r="4" fill="#4b4d52"/><text x="892" y="635" fill="#878b91" font-size="9" font-family="'Geist Mono', monospace">нет данных</text>
     </svg>
     </div>
   </div>
+
+  <script>
+  // Живые статусы: те же данные, что у панели (/api/metrics), раз в 15 секунд.
+  const C = { ok: "#4ade80", warn: "#facc15", bad: "#f87171", idle: "#4b4d52" };
+  const $ = (id) => document.getElementById(id);
+  function dot(id, level, tip) {
+    const el = $("dot-" + id); if (!el) return;
+    el.setAttribute("fill", C[level] || C.idle);
+    el.querySelector("title").textContent = tip;
+  }
+  const worst = (...l) => ["bad", "warn", "ok"].find((x) => l.includes(x)) || "idle";
+  const lvl = (i) => !i ? "idle" : i.level === "ok" ? "ok" : i.level === "bad" ? "bad" : i.level === "idle" ? "idle" : "warn";
+  const rate = (b) => b >= 1e6 ? (b / 1e6).toFixed(1) + " МБ/с" : (b / 1e3).toFixed(0) + " КБ/с";
+  async function tick() {
+    try {
+      const r = await fetch("/api/metrics", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const m = await r.json(), ins = m.insights || {};
+      const a = m.amnezia || {}, sp = (m.speedtest || {}).last_ok, net = m.network || {};
+      const vpnOk = a.available && a.status === "running";
+      dot("vpn", vpnOk ? "ok" : "bad", "VPN: " + (a.status || "нет данных") + " · порт " + (a.port || "?"));
+      $("vpn-peers").textContent = vpnOk ? `клиентов онлайн: ${a.online_count} из ${a.count}` : "VPN не работает";
+      dot("out", a.online_count > 0 ? "ok" : "idle", a.online_count > 0 ? `Через VPN подключено: ${a.online_count}` : "Сейчас никто не подключён через VPN");
+      if (sp) {
+        const age = Date.now() / 1000 - sp.ts;
+        $("router-speed").textContent = `↓${Math.round(sp.down_bps / 1e6)} ↑${Math.round(sp.up_bps / 1e6)} Мбит · ${sp.ping_ms} мс`;
+        dot("router", age < 6 * 3600 ? "ok" : "warn", `Спидтест ${new Date(sp.ts * 1000).toLocaleTimeString("ru")} · ${sp.colo}`);
+      } else dot("router", "warn", "Нет свежего спидтеста");
+      const dd = ins.duckdns;
+      if (dd && lvl(dd) !== "ok") dot("router", "warn", "DuckDNS: " + dd.summary);
+      dot("home", net.link_mbit ? "ok" : "bad", `Сервер в сети: ${net.interface || "?"} · ${net.link_mbit || 0} Мбит/с`);
+      $("host-load").textContent = `↓${rate(net.rx || 0)} ↑${rate(net.tx || 0)} · CPU ${Math.round(m.cpu.percent)}% · ${Math.round(m.temperature.celsius)}°C`;
+      const w = ins.websites;
+      const gw = (m.docker.containers || []).find((c) => c.name === "websites");
+      dot("gw", gw && gw.status === "running" ? "ok" : "bad", "Контейнер websites: " + (gw ? gw.status : "не найден"));
+      $("gw-sites").textContent = w ? w.summary.replace("Сайтов работает: ", "сайтов: ") : "сайты: нет данных";
+      const down = w ? w.facts.filter((f) => !f[1].startsWith("отвечает")).map((f) => f[0]) : [];
+      dot("sites", lvl(w), w ? (down.length ? "Не отвечают: " + down.join(", ") : w.summary) : "нет данных");
+      const host = [ins.plex, ins.syncthing, ins["fail2ban-exporter"]];
+      dot("host", worst(...host.map(lvl)), host.filter(Boolean).map((i) => i.summary).join("\n"));
+      $("updated").textContent = "обновлено " + new Date().toLocaleTimeString("ru");
+    } catch (e) {
+      $("updated").textContent = "нет связи с панелью: " + e.message;
+      document.querySelectorAll('circle[id^="dot-"]').forEach((c) => c.setAttribute("fill", C.idle));
+    }
+  }
+  tick(); setInterval(tick, 15000);
+  </script>
 </body>
 </html>

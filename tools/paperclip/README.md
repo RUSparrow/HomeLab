@@ -15,7 +15,7 @@ timeout 60 paperclipai onboard --yes --bind lan --no-install-service   # соз�
 python3 - <<'PY'
 import json, os
 p = os.path.expanduser('~/.paperclip/instances/default/config.json'); d = json.load(open(p))
-d['server'].update(bind='custom', host='172.17.0.1', port=3110, allowedHostnames=['spalab.duckdns.org'])
+d['server'].update(bind='custom', host='172.17.0.1', port=3110, allowedHostnames=['spalab.duckdns.org', 'host.docker.internal'])
 d['auth'].update(baseUrlMode='explicit', publicBaseUrl='https://spalab.duckdns.org:8090')
 d['telemetry']['enabled'] = False
 json.dump(d, open(p, 'w'), indent=2)
