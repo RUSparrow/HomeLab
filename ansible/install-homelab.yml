@@ -119,8 +119,10 @@
     - name: Диски и медиатека
       tags: [storage]
       block:
+        # Без mode: на смонтированной папке chmod меняет корень самих дисков (там 2775 group plex —
+        # запись для Plex и сайта «Файлы»).
         - name: Точки монтирования
-          ansible.builtin.file: { path: "{{ item }}", state: directory, mode: "0755" }
+          ansible.builtin.file: { path: "{{ item }}", state: directory }
           loop: "{{ (data_disks | map(attribute='path') | list) + [media_path] }}"
 
         - name: Диски с данными (только если заданы в group_vars)
