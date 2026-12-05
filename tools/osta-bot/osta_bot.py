@@ -15,6 +15,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -43,8 +44,11 @@ def api(method, **params):
         {k: json.dumps(v) if isinstance(v, (dict, list)) else v for k, v in params.items()}
     ).encode()
     url = f"https://api.telegram.org/bot{token()}/{method}"
-    with urllib.request.urlopen(url, data=data, timeout=70) as r:
-        res = json.load(r)
+    try:
+        with urllib.request.urlopen(url, data=data, timeout=70) as r:
+            res = json.load(r)
+    except urllib.error.HTTPError as e:  # Telegram пишет причину в теле ответа
+        res = json.load(e)
     if not res.get("ok"):
         raise RuntimeError(f"{method}: {res}")
     return res["result"]
