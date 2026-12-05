@@ -25,3 +25,15 @@
 получатель — единственный ID в `access.json`; в скрипте секретов нет. Отправка (`sendMessage`) не мешает
 сессии `claude-telegram`, которая читает входящие (`getUpdates`). Описано в глобальном `~/.claude/CLAUDE.md`,
 поэтому о команде знает любая сессия Claude на сервере.
+
+### На игровом ПК (Windows)
+
+Токен бота на ПК не копируем. ПК шлёт текст по SSH на сервер, отправляет сервер:
+1. На ПК: `windows/tg-notify.ps1` → `%USERPROFILE%\.claude\tg-notify.ps1`; ключ
+   `ssh-keygen -t ed25519 -f %USERPROFILE%\.ssh\homelab_notify -N "" -C "gaming-pc tg-notify"`.
+2. На сервере открытый ключ — в `~/.ssh/authorized_keys` **с ограничением**:
+   `command="/home/sparrow/.local/bin/tg-notify",restrict ssh-ed25519 AAAA... gaming-pc tg-notify`
+   (`restrict` запрещает терминал, проброс портов и т. д.; ключ умеет только отправить уведомление).
+3. В `%USERPROFILE%\.claude\CLAUDE.md` на ПК — раздел про `tg-notify`, чтобы о нём знала любая сессия.
+
+Сервер ищется по имени `spalab.duckdns.org` (указывает на адрес в локальной сети), так что вне дома нужен VPN.
