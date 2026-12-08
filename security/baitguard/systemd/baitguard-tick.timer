@@ -1,0 +1,9 @@
+[Unit]
+Description=Baitguard: раз в час напоминания и чистка карантина
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

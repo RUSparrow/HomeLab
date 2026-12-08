@@ -19,6 +19,7 @@ services:
       - ./data:/state
       # Источники для карточек сервисов
       - ../../security/clamav/reports:/data/clamav-reports:ro
+      - /run/baitguard:/data/baitguard:ro   # сводка службы Baitguard (security/baitguard)
       - ../../vpn/duckdns/config:/data/duckdns:ro
       - ../../tools/syncthing/data/config:/data/syncthing:ro
     pid: host

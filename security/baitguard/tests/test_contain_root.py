@@ -124,6 +124,43 @@ class ContainTest(unittest.TestCase):
         nft = subprocess.run(["nft", "list", "table", "inet", "baitguard"], capture_output=True, text=True).stdout
         self.assertNotIn(iid, nft)
 
+    def test_catch_with_bait_in_cmdline_does_not_deadlock(self):
+        home = tempfile.mkdtemp()
+        baits = [bg.Bait("~/wallets/seed-phrase.txt", "wallet_seed")]
+        w = bg.Watcher(baits, home, [], "enforce", on_catch=lambda p, b, m: bg.contain(p, b))
+        threading.Thread(target=w.run, daemon=True).start()
+        bait = bg.resolve(baits[0], home)
+        tool = Path(home, "evilcat")
+        tool.write_bytes(Path("/usr/bin/cat").read_bytes())
+        tool.chmod(0o755)
+        p = subprocess.Popen([str(tool), bait], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.procs.append(p)
+        try:
+            self.assertTrue(wait(lambda: len(bg.list_incidents()) == 1, 5), "contain завис")
+        finally:
+            w.stop()
+        inc = bg.list_incidents()[0]
+        self.assertIsNone(inc["script"])            # приманка — не «скрипт» программы
+        bg.quarantine(inc["id"])
+        self.assertTrue(wait(lambda: p.poll() is not None))
+        self.assertEqual(p.stdout.read(), b"")
+
+    def test_parent_script_frozen_and_quarantined(self):
+        sh = Path(self.tmp, "loop.sh")
+        sh.write_text("#!/bin/bash\nwhile true; do sleep 1000; done\n")
+        sh.chmod(0o755)
+        parent = subprocess.Popen([str(sh)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(parent)
+        self.assertTrue(wait(lambda: subprocess.run(["pgrep", "-P", str(parent.pid)], capture_output=True).returncode == 0))
+        child = int(subprocess.run(["pgrep", "-P", str(parent.pid)], capture_output=True, text=True).stdout.split()[0])
+        iid = bg.contain(bg.identify(child), self.bait)
+        procs = (Path(bg.CG_ROOT, iid) / "cgroup.procs").read_text().split()
+        self.assertIn(str(parent.pid), procs)                      # корень атаки тоже заморожен
+        self.assertEqual(bg.load_incident(iid)["root"]["script"], str(sh))
+        bg.quarantine(iid)
+        self.assertTrue(wait(lambda: parent.poll() is not None))
+        self.assertFalse(sh.exists())                               # сам скрипт — в карантине
+
 
 if __name__ == "__main__":
     unittest.main()

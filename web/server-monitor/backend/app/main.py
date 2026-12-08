@@ -89,7 +89,7 @@ def metrics():
     data["network"] = {k: history.latest().get(k) for k in ("rx", "tx")}
     data["network"].update(interface="eno1", link_mbit=_link_speed(), vpn=_vpn_rate(data.get("amnezia") or {}))
     data["speedtest"] = speedtest.status()
-    data["insights"] = insights.collect(data["docker"], data["plex"], data["amnezia"])
+    data["insights"] = insights.collect(data["docker"], data["plex"], data["amnezia"], data.get("baitguard"))
     return data
 
 

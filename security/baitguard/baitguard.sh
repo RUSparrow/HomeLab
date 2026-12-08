@@ -1,0 +1,3 @@
+#!/bin/sh
+# Команда `baitguard` (ставится в /usr/local/sbin): sudo baitguard list | quarantine <id> | ...
+BAITGUARD_CONF=/etc/baitguard exec /usr/bin/python3 -I /usr/local/lib/baitguard/baitguard.py "$@"

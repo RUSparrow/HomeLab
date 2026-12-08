@@ -1,0 +1,7 @@
+[Unit]
+Description=Baitguard: напоминания о замороженных и чистка карантина
+
+[Service]
+Type=oneshot
+Environment=BAITGUARD_CONF=/etc/baitguard
+ExecStart=/usr/bin/python3 -I /usr/local/lib/baitguard/baitguard.py tick

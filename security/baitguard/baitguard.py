@@ -26,6 +26,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# Настройки службы — /etc/baitguard (только root). Из репозитория (папка рядом) — только для тестов
+# и ручных команд: служба от root не должна читать то, что может переписать обычный пользователь.
+CONF = Path(os.environ.get("BAITGUARD_CONF", HERE))
 OWNER = "sparrow"
 
 
@@ -250,6 +253,7 @@ class Watcher:
 
     def mark_all(self) -> None:
         plant(self.baits, self.home)
+        BAIT_PATHS.update(self.path_of(b) for b in self.baits)
         for b in self.baits:
             p = self.path_of(b).encode()
             _check(_libc.fanotify_mark(self.perm, FAN_MARK_ADD, FAN_OPEN_PERM, AT_FDCWD, p), "fanotify_mark")
@@ -370,12 +374,37 @@ def _sha256(path) -> str | None:
         return None
 
 
+INTERPRETERS = ("sh", "bash", "dash", "zsh", "python*", "perl*", "node", "ruby*", "php*")
+BAIT_PATHS: set[str] = set()   # заполняет Watcher; служба не должна открывать приманки сама (иначе ждёт себя)
+
+
 def _script_of(proc: Proc) -> str | None:
-    """Скрипт, который выполняет интерпретатор (bash x.sh, python3 x.py) — первый аргумент-файл."""
+    """Скрипт, который выполняет интерпретатор (bash x.sh, python3 x.py); у прочих программ — None."""
+    if not _match(os.path.basename(proc.exe), INTERPRETERS):
+        return None
     for a in proc.cmdline[1:]:
-        if not a.startswith("-") and os.path.isfile(a):
-            return os.path.abspath(a)
+        if a.startswith("-"):
+            continue
+        path = os.path.abspath(a)
+        return path if os.path.isfile(path) and path not in BAIT_PATHS else None
     return None
+
+
+def attack_root(proc: Proc) -> Proc:
+    """Корень атаки: поднимаемся по родителям, пока родитель — скрипт под интерпретатором
+    (bash stealer.sh) или программа вне системных папок. Оболочка `bash -c`, systemd и т. п. — стоп."""
+    root = proc
+    for ppid, pexe in proc.parents:
+        if ppid <= 1 or ppid == os.getpid():
+            break
+        parent = identify(ppid)
+        if parent is None:
+            break
+        if _script_of(parent) or not parent.exe.startswith(SYSTEM_PREFIXES):
+            root = parent
+        else:
+            break
+    return root
 
 
 def _descendants(pid: int) -> list[int]:
@@ -451,6 +480,9 @@ def contain(proc: Proc, bait: Bait) -> str:
            "proc": proc.__dict__, "exe_sha256": _sha256(f"/proc/{proc.pid}/exe"), "script": script,
            "script_sha256": _sha256(script) if script else None, "orig_cgroups": {}, "networks": [],
            "fds": [], "sockets": "", "files": [], "last_reminder": time.time()}
+    root = attack_root(proc)
+    inc["root"] = {"pid": root.pid, "exe": root.exe, "cmdline": root.cmdline, "script": _script_of(root),
+                   "script_sha256": _sha256(_script_of(root)) if _script_of(root) else None}
     for fd in Path(f"/proc/{proc.pid}/fd").glob("*"):
         try:
             inc["fds"].append(os.readlink(fd))
@@ -467,7 +499,7 @@ def contain(proc: Proc, bait: Bait) -> str:
     else:
         cg = CG_ROOT / iid
         cg.mkdir(parents=True)
-        for pid in _descendants(proc.pid):
+        for pid in _descendants(root.pid):
             try:
                 inc["orig_cgroups"][str(pid)] = Path(f"/proc/{pid}/cgroup").read_text().strip().split("::", 1)[-1]
                 (cg / "cgroup.procs").write_text(str(pid))
@@ -480,7 +512,8 @@ def contain(proc: Proc, bait: Bait) -> str:
             time.sleep(0.02)
         _nft_block(iid)
     _save(inc)
-    NOTIFY(f"🪤 Baitguard: поймал программу у приманки {bait.path}\n{_who(inc['proc'])}\n"
+    origin = f"Запущена из: {' '.join(root.cmdline)[:200]} (pid {root.pid})\n" if root.pid != proc.pid else ""
+    NOTIFY(f"🪤 Baitguard: поймал программу у приманки {bait.path}\n{_who(inc['proc'])}\n{origin}"
            f"Заморожена и без сети. Инцидент {iid}.\n"
            f"Ответь Claude: «в карантин {iid}», «удали {iid}» или «отпусти {iid}».")
     return iid
@@ -526,7 +559,8 @@ def _kill(inc: dict) -> None:
 
 def _remove_files(inc: dict, keep: bool) -> None:
     qdir = STATE_DIR / "quarantine" / inc["id"]
-    for path in {inc["proc"]["exe"], inc.get("script")} - {None, "", "?"}:
+    root = inc.get("root") or {}
+    for path in {inc["proc"]["exe"], inc.get("script"), root.get("exe"), root.get("script")} - {None, "", "?"}:
         path = path.removesuffix(" (deleted)")
         if not os.path.isfile(path) or _is_system_file(path):
             continue
@@ -593,11 +627,95 @@ def release(iid: str, trust: bool = False) -> dict:
             rule["container"] = proc["container"]
         elif proc.get("unit"):
             rule["unit"] = proc["unit"]
-        with open(HERE / "allow.toml", "a") as f:
+        with open(CONF / "allow.toml", "a") as f:
             f.write("\n[[allow]]\n" + "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in rule.items()))
     inc.update(status="released", decided=time.time())
     _save(inc)
     return inc
+
+
+LEARN_DAYS = 7
+
+
+def _state() -> dict:
+    f = STATE_DIR / "state.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    st = {"learn_until": time.time() + LEARN_DAYS * 86400}
+    f.write_text(json.dumps(st))
+    return st
+
+
+def current_mode() -> str:
+    """learn — первые 7 дней после установки (только сообщать), потом enforce."""
+    return "learn" if time.time() < _state()["learn_until"] else "enforce"
+
+
+def set_mode(mode: str, days: float = LEARN_DAYS) -> None:
+    st = _state()
+    st["learn_until"] = time.time() + days * 86400 if mode == "learn" else 0
+    (STATE_DIR / "state.json").write_text(json.dumps(st))
+
+
+STATUS_FILE = Path("/run/baitguard/status.json")
+
+
+def write_status(path: Path = None) -> None:
+    """Сводка для Server Monitor (без подробностей инцидентов): режим, замороженные, обновлено."""
+    path = path or STATUS_FILE
+    incs = list_incidents()
+    st = {"mode": current_mode(), "learn_until": _state()["learn_until"], "updated": time.time(),
+          "incidents": len([i for i in incs if i["status"] != "learn"]),
+          "learn_reports": len([i for i in incs if i["status"] == "learn"]),
+          "frozen": [{"id": i["id"], "exe": i["proc"]["exe"], "bait": i["bait"]} for i in incs if i["status"] == "frozen"]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def _load_rules() -> list[dict]:
+    with open(CONF / "allow.toml", "rb") as f:
+        return tomllib.load(f).get("allow", [])
+
+
+def serve() -> None:
+    """Служба: сторож в отдельном потоке; раз в 30 с — режим и белый список заново."""
+    import threading
+    home = owner_home()
+    rules_mtime = (CONF / "allow.toml").stat().st_mtime
+
+    def on_catch(proc: Proc, bait: Bait, mode: str) -> None:
+        if mode == "enforce":
+            iid = contain(proc, bait)
+            log(f"пойман {proc.exe} pid {proc.pid}: {iid}")
+        else:
+            report_learn(proc, bait)
+            log(f"обучение: {proc.exe} pid {proc.pid} открыл {bait.path}")
+
+    def on_tamper(proc: Proc | None, bait: Bait, pid: int) -> None:
+        who = _who(proc.__dict__) if proc else f"pid {pid} (уже завершился)"
+        NOTIFY(f"🪤 Baitguard: приманку {bait.path} удалили или переименовали — вернул на место.\nКто: {who}")
+        log(f"приманка {bait.path} удалена, кто: {who}")
+
+    w = Watcher(load_baits(CONF / "baits.toml"), home, _load_rules(), current_mode(), on_catch, on_tamper)
+    threading.Thread(target=w.run, daemon=True).start()
+    log(f"сторожу {len(w.baits)} приманок, режим {w.mode}")
+    while True:
+        write_status()
+        time.sleep(30)
+        mode = current_mode()
+        if mode != w.mode:
+            log(f"режим: {w.mode} → {mode}")
+            if mode == "enforce":
+                NOTIFY("🪤 Baitguard: неделя обучения закончилась, теперь чужие программы у приманок замораживаются.")
+            w.mode = mode
+        m = (CONF / "allow.toml").stat().st_mtime
+        if m != rules_mtime:
+            rules_mtime, w.rules = m, _load_rules()
+            log("белый список перечитан")
 
 
 _LEARN_SEEN: dict[tuple, float] = {}
@@ -641,6 +759,10 @@ def main(argv=None) -> int:
     p.add_argument("--home", default=None)
     sub.add_parser("list", help="инциденты")
     sub.add_parser("tick", help="напоминания и чистка карантина (по таймеру)")
+    sub.add_parser("run", help="служба")
+    m = sub.add_parser("mode", help="переключить режим")
+    m.add_argument("mode", choices=["learn", "enforce"])
+    m.add_argument("--days", type=float, default=LEARN_DAYS)
     for name, help_ in (("quarantine", "убить, файлы в карантин"), ("delete", "убить, файлы удалить"),
                         ("restore", "вернуть файлы из карантина"), ("release", "отпустить")):
         c = sub.add_parser(name, help=help_)
@@ -649,13 +771,18 @@ def main(argv=None) -> int:
             c.add_argument("--trust", action="store_true", help="и добавить в белый список")
     args = ap.parse_args(argv)
     if args.cmd == "plant":
-        for path in plant(load_baits(HERE / "baits.toml"), args.home or owner_home()):
+        for path in plant(load_baits(CONF / "baits.toml"), args.home or owner_home()):
             print("создана приманка:", path)
     elif args.cmd == "list":
         for inc in list_incidents():
             print(inc["id"], inc["status"], inc["bait"], inc["proc"]["exe"], inc["proc"].get("unit") or inc["proc"].get("container") or "")
     elif args.cmd == "tick":
         tick()
+    elif args.cmd == "run":
+        serve()
+    elif args.cmd == "mode":
+        set_mode(args.mode, args.days)
+        print("режим:", current_mode())
     elif args.cmd == "quarantine":
         print(quarantine(args.id)["status"])
     elif args.cmd == "delete":

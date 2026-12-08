@@ -545,9 +545,30 @@ def plex_insight(plex: dict) -> dict:
             "facts": []}
 
 
+# ------------------------------------------------------------- Baitguard
+
+def baitguard_insight(st: dict | None) -> dict:
+    if not st:
+        return {"level": "warn", "summary": "Сводки нет — служба baitguard не запускалась", "facts": []}
+    frozen = st.get("frozen") or []
+    learn = st["mode"] == "learn"
+    if not st["alive"]:
+        level, summary = "bad", "Служба не отвечает больше 2 минут"
+    elif frozen:
+        level, summary = "bad", f"Поймано и заморожено программ: {len(frozen)} — ждут решения"
+    else:
+        level, summary = "ok", ("Обучение: только сообщает" if learn else "Охраняет: чужие у приманок замораживаются")
+    facts = [["Режим", f"обучение до {_fmt_dt(datetime.fromtimestamp(st['learn_until'], TZ))}" if learn else "защита"],
+             ["Инцидентов всего", _fmt_int(st.get("incidents", 0))],
+             ["Отчётов обучения", _fmt_int(st.get("learn_reports", 0))],
+             ["Что делать с пойманным", "ответить Claude: «в карантин / удали / отпусти <id>»"]]
+    return {"level": level, "summary": summary, "facts": facts,
+            "items": [f"{f['id']}: {f['exe']} у {f['bait']}" for f in frozen]}
+
+
 # --------------------------------------------------------------- Сборка
 
-def collect(docker: dict, plex: dict, amnezia: dict) -> dict:
+def collect(docker: dict, plex: dict, amnezia: dict, baitguard: dict | None = None) -> dict:
     containers = {c["name"]: c for c in docker.get("containers", [])}
     mc_running = (containers.get("minecraft") or {}).get("status") == "running"
 
@@ -578,4 +599,6 @@ def collect(docker: dict, plex: dict, amnezia: dict) -> dict:
     if "amnezia-awg2" in containers:
         results["amnezia-awg2"] = amnezia_insight(amnezia)
     results["plex"] = plex_insight(plex)
+    if baitguard is not None:
+        results["baitguard"] = baitguard_insight(baitguard)
     return results

@@ -58,6 +58,45 @@ class CliTest(unittest.TestCase):
         self.assertIn("20261208-120000-4242", buf.getvalue())
         self.assertIn("frozen", buf.getvalue())
 
+    def test_first_run_starts_7_day_learning(self):
+        self.assertEqual(bg.current_mode(), "learn")
+        until = json.loads((bg.STATE_DIR / "state.json").read_text())["learn_until"]
+        self.assertAlmostEqual(until - time.time(), 7 * 86400, delta=60)
+
+    def test_mode_switches_to_enforce_after_learning(self):
+        (bg.STATE_DIR / "state.json").write_text(json.dumps({"learn_until": time.time() - 1}))
+        self.assertEqual(bg.current_mode(), "enforce")
+
+    def test_cli_mode_command(self):
+        with redirect_stdout(io.StringIO()):
+            bg.main(["mode", "enforce"])
+            self.assertEqual(bg.current_mode(), "enforce")
+            bg.main(["mode", "learn", "--days", "2"])
+        self.assertEqual(bg.current_mode(), "learn")
+
+    def test_release_trust_adds_rule_to_installed_allowlist(self):
+        conf = Path(tempfile.mkdtemp())
+        (conf / "allow.toml").write_text((HERE / "allow.toml").read_text())
+        bg.CONF = conf
+        self.incident("t1")
+        bg.release("t1", trust=True)
+        import tomllib
+        rules = tomllib.loads((conf / "allow.toml").read_text())["allow"]
+        self.assertTrue(bg.is_allowed(PROC, rules))
+        self.assertEqual(bg.load_incident("t1")["status"], "released")
+
+    def test_status_summary_for_panel(self):
+        self.incident("f1")
+        self.incident("q1", status="quarantined")
+        out = Path(tempfile.mkdtemp(), "status.json")
+        bg.write_status(out)
+        st = json.loads(out.read_text())
+        self.assertEqual(st["mode"], "learn")
+        self.assertEqual(st["frozen"], [{"id": "f1", "exe": "/tmp/x/evil", "bait": "~/.aws/credentials"}])
+        self.assertEqual(st["incidents"], 2)
+        self.assertAlmostEqual(st["updated"], time.time(), delta=5)
+        self.assertEqual(out.stat().st_mode & 0o777, 0o644)
+
 
 if __name__ == "__main__":
     unittest.main()

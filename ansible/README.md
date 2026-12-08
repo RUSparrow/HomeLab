@@ -4,7 +4,7 @@
 
 | Плейбук | Что делает |
 |---|---|
-| `install-homelab.yml` | Ставит всё, что есть на сервере сейчас: пакеты, Docker, Plex, PostgreSQL для PriceFinder, Samba, fail2ban и его экспортёр, таймер ClamAV, все Docker-сервисы в правильном порядке, uv/bun/Claude Code/graphify и службы автозапуска. Повторный запуск безопасен. |
+| `install-homelab.yml` | Ставит всё, что есть на сервере сейчас: пакеты, Docker, Plex, PostgreSQL для PriceFinder, Samba, fail2ban и его экспортёр, таймер ClamAV, Baitguard (приманки), все Docker-сервисы в правильном порядке, uv/bun/Claude Code/graphify и службы автозапуска. Повторный запуск безопасен. |
 | `update-server.yml` | Скачивает новые образы и пересоздаёт изменившиеся контейнеры по тому же списку проектов. |
 
 ## Установка на новый ПК

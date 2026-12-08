@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -632,11 +633,34 @@ def _host_name() -> str:
     return os.uname().nodename
 
 
-def _host_service_stacks(plex: dict) -> list[dict]:
+BAITGUARD_STATUS = Path(os.getenv("BAITGUARD_STATUS", "/data/baitguard/status.json"))
+
+
+def get_baitguard_status() -> dict | None:
+    """Сводка службы Baitguard (security/baitguard); служба обновляет её раз в 30 с."""
+    try:
+        st = json.loads(BAITGUARD_STATUS.read_text())
+    except (OSError, ValueError):
+        return None
+    st["alive"] = time.time() - st.get("updated", 0) < 120
+    return st
+
+
+def _host_service_stacks(plex: dict, baitguard: dict | None = None) -> list[dict]:
     """Службы хоста (не Docker), которые показываем в общем списке."""
+    stacks = []
+    if baitguard:
+        stacks.append({
+            "name": "baitguard", "project": "", "kind": "host",
+            "status": "running" if baitguard["alive"] else "stopped",
+            "container_count": 1, "running_count": 1 if baitguard["alive"] else 0,
+            "services": ["baitguard.service"], "container_names": [], "container_ids": [],
+            "ports": "", "link_url": "", "link_label": "",
+            "description": "Приманки для программ-воров · служба systemd",
+        })
     if not plex.get("found"):
-        return []
-    return [{
+        return stacks
+    return stacks + [{
         "name": "plex",
         "project": "",
         "kind": "host",
@@ -655,9 +679,10 @@ def _host_service_stacks(plex: dict) -> list[dict]:
 
 def collect_all() -> dict:
     plex = get_plex_status()
+    baitguard = get_baitguard_status()
     docker_info = dict(get_docker_containers())
     if docker_info.get("available"):
-        stacks = docker_info["stacks"] + _host_service_stacks(plex)
+        stacks = docker_info["stacks"] + _host_service_stacks(plex, baitguard)
         docker_info["stacks"] = sorted(stacks, key=lambda s: s["name"].casefold())
         docker_info["total"] = len(docker_info["stacks"])
     return {
@@ -669,6 +694,7 @@ def collect_all() -> dict:
         "temperature": get_temperature(),
         "docker": docker_info,
         "plex": plex,
+        "baitguard": baitguard,
         "amnezia": get_amnezia_status(),
         "hostname": _host_name(),
         "server_ip": SERVER_IP,
