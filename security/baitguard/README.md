@@ -28,6 +28,11 @@
 `~/HomeLab`, иначе вор от имени sparrow мог бы переписать белый список или код. Правило, добавленное через
 `--trust`, пишется в `/etc/baitguard/allow.toml` — перенести его в `allow.toml` репозитория и закоммитить.
 
+**Известное ограничение.** Белый список опирается на пути. Папка Claude (`~/.local/share/claude/versions/`)
+доступна sparrow на запись, а `allow.toml` лежит в публичном репозитории: вор, уже работающий от имени
+sparrow и знающий про Baitguard, может положить себя туда или запускаться «из-под» Claude и пройти молча.
+Против обычных воров, которые просто собирают файлы, это не мешает.
+
 **Тесты.** `sudo python3 -m unittest discover -s security/baitguard/tests` (без root — только часть).
 
 Проект: `docs/superpowers/specs/2026-12-08-baitguard-design.md`.

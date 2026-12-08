@@ -9,6 +9,8 @@ import baitguard as bg  # noqa: E402
 class PlantTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
+        if os.geteuid() == 0:
+            os.chown(self.home, 1000, 1000)
         self.baits = bg.load_baits(HERE / "baits.toml")
 
     def test_loads_all_baits_from_config(self):

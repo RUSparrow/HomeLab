@@ -10,9 +10,9 @@ import baitguard as bg  # noqa: E402
 @unittest.skipUnless(os.geteuid() == 0, "нужен root")
 class WatcherTest(unittest.TestCase):
     def start(self, mode, rules=()):
-        self.home = tempfile.mkdtemp()
+        self.home = tempfile.mkdtemp(); os.chown(self.home, 1000, 1000)
         self.baits = [bg.Bait("~/.aws/credentials", "aws")]
-        bg.plant(self.baits, self.home)
+        bg.plant_as_owner(self.baits, self.home)
         self.bait = bg.resolve(self.baits[0], self.home)
         self.caught, self.tampered = [], []
         self.w = bg.Watcher(self.baits, self.home, list(rules), mode,

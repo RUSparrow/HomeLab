@@ -125,7 +125,7 @@ class ContainTest(unittest.TestCase):
         self.assertNotIn(iid, nft)
 
     def test_catch_with_bait_in_cmdline_does_not_deadlock(self):
-        home = tempfile.mkdtemp()
+        home = tempfile.mkdtemp(); os.chown(home, 1000, 1000)
         baits = [bg.Bait("~/wallets/seed-phrase.txt", "wallet_seed")]
         w = bg.Watcher(baits, home, [], "enforce", on_catch=lambda p, b, m: bg.contain(p, b))
         threading.Thread(target=w.run, daemon=True).start()

@@ -11,7 +11,8 @@ CID = "bff8223d3d8f2631c6d2862964bfcef0b6aa56c9819b42fbb123c3838d909184"
 def fake_proc(root, pid, ppid, exe, cgroup, comm="x", uid=1000, cmdline=("x",)):
     d = Path(root, str(pid))
     d.mkdir(parents=True)
-    os.symlink(exe, d / "exe")
+    if exe:
+        os.symlink(exe, d / "exe")
     (d / "cgroup").write_text(f"0::{cgroup}\n")
     (d / "stat").write_text(f"{pid} ({comm}) S {ppid} 1 1 0 -1\n")
     (d / "status").write_text(f"Name:\t{comm}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n")
