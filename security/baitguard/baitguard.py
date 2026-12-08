@@ -6,6 +6,9 @@
 Проект: docs/superpowers/specs/2026-12-08-baitguard-design.md
 """
 import base64
+import hashlib
+import shutil
+import signal
 import ctypes
 import select
 import struct
@@ -334,6 +337,300 @@ def log(msg: str) -> None:
     print(time.strftime("%F %T"), msg, flush=True)
 
 
+# ------------------------------------------------------------------ изоляция и решения хозяина
+
+STATE_DIR = Path("/var/lib/baitguard")
+CG_ROOT = Path("/sys/fs/cgroup/baitguard")
+NFT_TABLE = "baitguard"
+TG_NOTIFY = "/home/sparrow/.local/bin/tg-notify"
+QUARANTINE_DAYS = 30
+REMIND_HOURS = 24
+SYSTEM_PREFIXES = ("/usr/", "/bin/", "/sbin/", "/lib/", "/lib64/", "/snap/")
+
+
+def _tg(text: str) -> None:
+    subprocess.run(["runuser", "-u", OWNER, "--", TG_NOTIFY, text], timeout=30, check=False)
+
+
+NOTIFY = _tg
+
+
+def _run(*cmd, check=False) -> subprocess.CompletedProcess:
+    return subprocess.run(list(cmd), capture_output=True, text=True, check=check)
+
+
+def _sha256(path) -> str | None:
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _script_of(proc: Proc) -> str | None:
+    """Скрипт, который выполняет интерпретатор (bash x.sh, python3 x.py) — первый аргумент-файл."""
+    for a in proc.cmdline[1:]:
+        if not a.startswith("-") and os.path.isfile(a):
+            return os.path.abspath(a)
+    return None
+
+
+def _descendants(pid: int) -> list[int]:
+    children: dict[int, list[int]] = {}
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                ppid, _ = _ppid_exe(int(d.name), "/proc")
+            except (OSError, ValueError):
+                continue
+            children.setdefault(ppid, []).append(int(d.name))
+    out, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        out.append(cur)
+        todo += children.get(cur, [])
+    return out
+
+
+def _inc_dir(iid: str) -> Path:
+    return STATE_DIR / "incidents" / iid
+
+
+def _save(inc: dict) -> None:
+    d = _inc_dir(inc["id"])
+    d.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (d / "incident.json").write_text(json.dumps(inc, ensure_ascii=False, indent=2))
+
+
+def load_incident(iid: str) -> dict:
+    return json.loads((_inc_dir(iid) / "incident.json").read_text())
+
+
+def list_incidents() -> list[dict]:
+    root = STATE_DIR / "incidents"
+    return [json.loads(f.read_text()) for f in sorted(root.glob("*/incident.json"))] if root.exists() else []
+
+
+def _nft_ensure() -> None:
+    if _run("nft", "list", "table", "inet", NFT_TABLE).returncode == 0:
+        return
+    spec = (f"table inet {NFT_TABLE} {{\n"
+            "  chain output { type filter hook output priority 0; policy accept; }\n"
+            "  chain input { type filter hook input priority 0; policy accept; }\n}\n")
+    subprocess.run(["nft", "-f", "-"], input=spec, text=True, check=True)
+
+
+def _nft_block(iid: str) -> None:
+    _nft_ensure()
+    for chain in ("output", "input"):
+        _run("nft", "add", "rule", "inet", NFT_TABLE, chain, "socket", "cgroupv2", "level", "2",
+             f'"baitguard/{iid}"', "drop", "comment", f'"{iid}"', check=True)
+
+
+def _nft_unblock(iid: str) -> None:
+    for chain in ("output", "input"):
+        out = _run("nft", "-a", "list", "chain", "inet", NFT_TABLE, chain).stdout
+        for m in re.finditer(rf'comment "{re.escape(iid)}" # handle (\d+)', out):
+            _run("nft", "delete", "rule", "inet", NFT_TABLE, chain, "handle", m.group(1))
+
+
+def _who(proc: dict) -> str:
+    where = proc.get("container") and f"контейнер {proc['container']}" or proc.get("unit") or "—"
+    parent = proc["parents"][0][1] if proc.get("parents") else "—"
+    return f"{proc['exe']} (pid {proc['pid']}, uid {proc['uid']}, {where}, родитель {parent})\nКоманда: {' '.join(proc['cmdline'])[:300]}"
+
+
+def contain(proc: Proc, bait: Bait) -> str:
+    """Заморозить процесс со всеми потомками, отрезать от сети, собрать улики, сообщить. Вернуть id."""
+    iid = time.strftime("%Y%m%d-%H%M%S") + f"-{proc.pid}"
+    script = _script_of(proc)
+    inc = {"id": iid, "time": time.time(), "status": "frozen", "bait": bait.path, "kind": bait.kind,
+           "proc": proc.__dict__, "exe_sha256": _sha256(f"/proc/{proc.pid}/exe"), "script": script,
+           "script_sha256": _sha256(script) if script else None, "orig_cgroups": {}, "networks": [],
+           "fds": [], "sockets": "", "files": [], "last_reminder": time.time()}
+    for fd in Path(f"/proc/{proc.pid}/fd").glob("*"):
+        try:
+            inc["fds"].append(os.readlink(fd))
+        except OSError:
+            pass
+    inc["sockets"] = "\n".join(l for l in _run("ss", "-tunap").stdout.splitlines() if f"pid={proc.pid}," in l)
+    if proc.container:
+        nets = _run("docker", "inspect", "-f", "{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}",
+                    proc.container).stdout.split()
+        _run("docker", "pause", proc.container)
+        for n in nets:
+            _run("docker", "network", "disconnect", "-f", n, proc.container)
+        inc["networks"] = nets
+    else:
+        cg = CG_ROOT / iid
+        cg.mkdir(parents=True)
+        for pid in _descendants(proc.pid):
+            try:
+                inc["orig_cgroups"][str(pid)] = Path(f"/proc/{pid}/cgroup").read_text().strip().split("::", 1)[-1]
+                (cg / "cgroup.procs").write_text(str(pid))
+            except OSError:
+                pass
+        (cg / "cgroup.freeze").write_text("1")
+        for _ in range(50):
+            if "frozen 1" in (cg / "cgroup.events").read_text():
+                break
+            time.sleep(0.02)
+        _nft_block(iid)
+    _save(inc)
+    NOTIFY(f"🪤 Baitguard: поймал программу у приманки {bait.path}\n{_who(inc['proc'])}\n"
+           f"Заморожена и без сети. Инцидент {iid}.\n"
+           f"Ответь Claude: «в карантин {iid}», «удали {iid}» или «отпусти {iid}».")
+    return iid
+
+
+def _cleanup(inc: dict) -> None:
+    iid = inc["id"]
+    _nft_unblock(iid)
+    cg = CG_ROOT / iid
+    if cg.exists():
+        for _ in range(50):
+            try:
+                cg.rmdir()
+                break
+            except OSError:
+                time.sleep(0.05)
+
+
+def _is_system_file(path: str) -> bool:
+    return path.startswith(SYSTEM_PREFIXES) or _run("dpkg", "-S", path).returncode == 0
+
+
+def _kill(inc: dict) -> None:
+    proc = inc["proc"]
+    if proc.get("container"):
+        _run("docker", "unpause", proc["container"])
+        _run("docker", "stop", proc["container"])
+        return
+    cg = CG_ROOT / inc["id"]
+    if (cg / "cgroup.kill").exists():
+        (cg / "cgroup.kill").write_text("1")
+        for _ in range(100):
+            if not (cg / "cgroup.procs").read_text().strip():
+                break
+            time.sleep(0.02)
+    unit = proc.get("unit")
+    if unit and unit.endswith(".service"):
+        if proc["uid"] == 0:
+            _run("systemctl", "disable", "--now", unit)
+        else:
+            _run("systemctl", "--user", f"--machine={pwd.getpwuid(proc['uid']).pw_name}@", "disable", "--now", unit)
+
+
+def _remove_files(inc: dict, keep: bool) -> None:
+    qdir = STATE_DIR / "quarantine" / inc["id"]
+    for path in {inc["proc"]["exe"], inc.get("script")} - {None, "", "?"}:
+        path = path.removesuffix(" (deleted)")
+        if not os.path.isfile(path) or _is_system_file(path):
+            continue
+        if keep:
+            qdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            dst = qdir / f"{len(inc['files'])}-{os.path.basename(path)}"
+            shutil.move(path, dst)
+            os.chmod(dst, 0)
+            inc["files"].append({"from": path, "to": str(dst)})
+        else:
+            os.remove(path)
+            inc["files"].append({"from": path, "to": None})
+
+
+def quarantine(iid: str, keep: bool = True) -> dict:
+    """Убить процесс (и юнит/контейнер), его файлы — в карантин (keep) или удалить."""
+    inc = load_incident(iid)
+    _kill(inc)
+    _remove_files(inc, keep)
+    _cleanup(inc)
+    inc.update(status="quarantined" if keep else "deleted", decided=time.time())
+    _save(inc)
+    return inc
+
+
+def restore(iid: str) -> dict:
+    """Вернуть файлы из карантина на место (процесс не запускается)."""
+    inc = load_incident(iid)
+    for f in inc["files"]:
+        if f["to"] and os.path.exists(f["to"]):
+            os.chmod(f["to"], 0o700)
+            shutil.move(f["to"], f["from"])
+    inc["status"] = "restored"
+    _save(inc)
+    return inc
+
+
+def release(iid: str, trust: bool = False) -> dict:
+    """Разморозить, вернуть сеть и прежние cgroup; trust — добавить правило в белый список."""
+    inc = load_incident(iid)
+    proc = inc["proc"]
+    if proc.get("container"):
+        _run("docker", "unpause", proc["container"])
+        for n in inc["networks"]:
+            _run("docker", "network", "connect", n, proc["container"])
+    else:
+        cg = CG_ROOT / iid
+        if cg.exists():
+            for pid, orig in inc["orig_cgroups"].items():
+                try:
+                    Path("/sys/fs/cgroup", orig.lstrip("/"), "cgroup.procs").write_text(pid)
+                except OSError:
+                    pass
+            for pid in (cg / "cgroup.procs").read_text().split():   # потомки, родившиеся позже
+                try:
+                    Path("/sys/fs/cgroup/cgroup.procs").write_text(pid)
+                except OSError:
+                    pass
+            (cg / "cgroup.freeze").write_text("0")
+    _cleanup(inc)
+    if trust:
+        rule = {"name": f"доверено по инциденту {iid}", "exe": proc["exe"]}
+        if proc.get("container"):
+            rule["container"] = proc["container"]
+        elif proc.get("unit"):
+            rule["unit"] = proc["unit"]
+        with open(HERE / "allow.toml", "a") as f:
+            f.write("\n[[allow]]\n" + "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in rule.items()))
+    inc.update(status="released", decided=time.time())
+    _save(inc)
+    return inc
+
+
+_LEARN_SEEN: dict[tuple, float] = {}
+
+
+def report_learn(proc: Proc, bait: Bait) -> None:
+    """Режим обучения: записать «кто бы попался» и сообщить — не чаще раза в час на программу."""
+    key = (proc.exe, proc.unit, proc.container)
+    if time.time() - _LEARN_SEEN.get(key, 0) < 3600:
+        return
+    _LEARN_SEEN[key] = time.time()
+    iid = time.strftime("%Y%m%d-%H%M%S") + f"-{proc.pid}"
+    _save({"id": iid, "time": time.time(), "status": "learn", "bait": bait.path, "kind": bait.kind,
+           "proc": proc.__dict__, "files": []})
+    NOTIFY(f"🪤 Baitguard (обучение): эта программа открыла приманку {bait.path} и была бы заморожена:\n"
+           f"{_who(proc.__dict__)}\nЕсли это своё — скажи Claude, добавим в белый список.")
+
+
+def tick() -> None:
+    """Раз в час: напомнить о замороженных (раз в сутки), почистить карантин старше 30 дней."""
+    for inc in list_incidents():
+        if inc["status"] == "frozen" and time.time() - inc.get("last_reminder", 0) >= REMIND_HOURS * 3600:
+            NOTIFY(f"🪤 Baitguard: {inc['proc']['exe']} всё ещё заморожена (инцидент {inc['id']}). "
+                   f"Ответь Claude: «в карантин {inc['id']}», «удали {inc['id']}» или «отпусти {inc['id']}».")
+            inc["last_reminder"] = time.time()
+            _save(inc)
+    q = STATE_DIR / "quarantine"
+    if q.exists():
+        for d in q.iterdir():
+            if time.time() - d.stat().st_mtime > QUARANTINE_DAYS * 86400:
+                shutil.rmtree(d)
+
+
 # ------------------------------------------------------------------ команды
 
 def main(argv=None) -> int:
@@ -342,12 +639,32 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plant", help="разложить недостающие приманки")
     p.add_argument("--home", default=None)
+    sub.add_parser("list", help="инциденты")
+    sub.add_parser("tick", help="напоминания и чистка карантина (по таймеру)")
+    for name, help_ in (("quarantine", "убить, файлы в карантин"), ("delete", "убить, файлы удалить"),
+                        ("restore", "вернуть файлы из карантина"), ("release", "отпустить")):
+        c = sub.add_parser(name, help=help_)
+        c.add_argument("id")
+        if name == "release":
+            c.add_argument("--trust", action="store_true", help="и добавить в белый список")
     args = ap.parse_args(argv)
     if args.cmd == "plant":
         for path in plant(load_baits(HERE / "baits.toml"), args.home or owner_home()):
             print("создана приманка:", path)
+    elif args.cmd == "list":
+        for inc in list_incidents():
+            print(inc["id"], inc["status"], inc["bait"], inc["proc"]["exe"], inc["proc"].get("unit") or inc["proc"].get("container") or "")
+    elif args.cmd == "tick":
+        tick()
+    elif args.cmd == "quarantine":
+        print(quarantine(args.id)["status"])
+    elif args.cmd == "delete":
+        print(quarantine(args.id, keep=False)["status"])
+    elif args.cmd == "restore":
+        print(restore(args.id)["status"])
+    elif args.cmd == "release":
+        print(release(args.id, trust=args.trust)["status"])
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
