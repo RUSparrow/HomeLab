@@ -6,6 +6,9 @@
 Проект: docs/superpowers/specs/2026-12-08-baitguard-design.md
 """
 import base64
+import fnmatch
+import re
+import subprocess
 import json
 import os
 import pwd
@@ -114,6 +117,87 @@ def plant(baits: list[Bait], home: str, force: bool = False) -> list[str]:
 
 def owner_home() -> str:
     return pwd.getpwnam(OWNER).pw_dir
+
+
+# ------------------------------------------------------------------ кто открыл
+
+@dataclass
+class Proc:
+    pid: int
+    exe: str
+    cmdline: list[str]
+    unit: str | None
+    container: str | None
+    uid: int
+    parents: list[tuple[int, str]]   # (pid, exe) от родителя к init
+
+
+_DOCKER_SCOPE = re.compile(r"docker-([0-9a-f]{64})\.scope$")
+
+
+def _docker_name(cid: str) -> str | None:
+    r = subprocess.run(["docker", "inspect", "-f", "{{.Name}}", cid], capture_output=True, text=True)
+    return r.stdout.strip().lstrip("/") or None if r.returncode == 0 else None
+
+
+def _ppid_exe(pid: int, proc_root: str) -> tuple[int, str]:
+    d = Path(proc_root, str(pid))
+    stat = (d / "stat").read_text()
+    ppid = int(stat[stat.rindex(")") + 2:].split()[1])
+    try:
+        exe = os.readlink(d / "exe")
+    except OSError:
+        exe = ""
+    return ppid, exe
+
+
+def identify(pid: int, proc_root: str = "/proc", docker_names=_docker_name) -> "Proc | None":
+    """Собрать сведения о процессе; None, если он уже исчез."""
+    d = Path(proc_root, str(pid))
+    try:
+        ppid, exe = _ppid_exe(pid, proc_root)
+        cmdline = [a.decode(errors="replace") for a in (d / "cmdline").read_bytes().split(b"\0") if a]
+        cgroup = (d / "cgroup").read_text().strip().splitlines()[-1].split("::", 1)[-1]
+        uid = int(re.search(r"^Uid:\s+(\d+)", (d / "status").read_text(), re.M).group(1))
+    except (OSError, ValueError, AttributeError):
+        return None
+    last = cgroup.rstrip("/").rsplit("/", 1)[-1]
+    m = _DOCKER_SCOPE.search(last)
+    container = docker_names(m.group(1)) if m else None
+    unit = last if not m and last.endswith((".service", ".scope")) else None
+    parents, cur = [], ppid
+    while cur > 0 and len(parents) < 64:
+        try:
+            nxt, pexe = _ppid_exe(cur, proc_root)
+        except (OSError, ValueError):
+            break
+        parents.append((cur, pexe))
+        cur = nxt
+    return Proc(pid, exe, cmdline, unit, container, uid, parents)
+
+
+def _match(value, patterns) -> bool:
+    if value is None:
+        return False
+    pats = [patterns] if isinstance(patterns, str) else patterns
+    return any(fnmatch.fnmatchcase(value, p) for p in pats)
+
+
+def is_allowed(proc: Proc, rules: list[dict]) -> bool:
+    """Разрешено, если совпали все поля хотя бы одного правила."""
+    for r in rules:
+        checks = []
+        if "exe" in r:
+            checks.append(_match(proc.exe, r["exe"]))
+        if "unit" in r:
+            checks.append(_match(proc.unit, r["unit"]))
+        if "container" in r:
+            checks.append(_match(proc.container, r["container"]))
+        if "ancestor" in r:
+            checks.append(any(_match(e, r["ancestor"]) for _, e in proc.parents))
+        if checks and all(checks):
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ команды

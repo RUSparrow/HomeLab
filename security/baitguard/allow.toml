@@ -1,0 +1,30 @@
+# Белый список: кому можно открывать приманки. Всё остальное — потенциально вор.
+# Правило совпадает, только если совпали ВСЕ его поля. Значение — шаблон (glob) или список шаблонов.
+#   exe       — путь к программе (как его видит ядро; у контейнера — путь внутри контейнера)
+#   unit      — systemd-юнит или scope (последняя часть cgroup)
+#   container — имя Docker-контейнера
+#   ancestor  — у процесса есть предок с таким exe
+# Новое правило по инциденту: `baitguard release <id> --trust`.
+
+# Claude: инструменты, которые он запускает из своей оболочки (поиск по файлам и т. п.).
+[[allow]]
+name = "Claude: поиск и чтение файлов"
+exe = ["/usr/bin/grep", "/usr/bin/ugrep", "/usr/bin/rg", "/usr/bin/find", "/usr/bin/cat",
+       "/usr/bin/head", "/usr/bin/tail", "/usr/bin/ls", "/usr/bin/stat", "/usr/bin/file", "/usr/bin/sed"]
+ancestor = "/home/sparrow/.local/share/claude/versions/*"
+
+[[allow]]
+name = "Claude: свои инструменты Read/Grep"
+exe = "/home/sparrow/.local/share/claude/versions/*"
+
+# Индексатор файлов GNOME (поиск в «Файлах»).
+[[allow]]
+name = "GNOME: индексатор файлов"
+exe = ["/usr/libexec/tracker-*", "/usr/libexec/localsearch-*"]
+unit = ["tracker-*.service", "localsearch-*.service"]
+
+# Ночная проверка ClamAV.
+[[allow]]
+name = "ClamAV"
+exe = "/usr/sbin/clamd"
+container = "clamav"
