@@ -110,7 +110,12 @@ def clamav() -> dict:
     scanned = re.search(r"^Scanned files: (\d+)", text, re.M)
 
     started_dt = datetime.fromisoformat(started.group(1)).astimezone(TZ) if started else None
-    age_hours = (now - started_dt).total_seconds() / 3600 if started_dt else 999
+    # Если с прошлой проверки ничего не менялось, ночная проверка пропускается,
+    # но сдвигает отметку .last-scan — по ней и судим о свежести.
+    stamp = CLAMAV_REPORTS / ".last-scan"
+    checked_dt = max(filter(None, [started_dt, datetime.fromtimestamp(stamp.stat().st_mtime, TZ)
+                                   if stamp.exists() else None]), default=None)
+    age_hours = (now - checked_dt).total_seconds() / 3600 if checked_dt else 999
     n_infected = int(infected.group(1)) if infected else None
 
     if n_infected:
@@ -133,9 +138,11 @@ def clamav() -> dict:
         ["Результат", "чисто" if n_infected == 0 else (f"заражено: {n_infected}" if n_infected else "нет итогов")],
         ["Длительность", re.sub(r"(\d+) s\b", r"\1 с", re.sub(r"(\d+) m\b", r"\1 мин", re.sub(r"(\d+) h\b", r"\1 ч", duration.group(1)))) if duration else "—"],
         ["Следующая проверка", f"{_fmt_dt(next_scan)} (автоматически)"],
-        ["Что проверяется", "HomeLab, Downloads, медиатека"],
+        ["Что проверяется", "новые и изменённые файлы в HomeLab, Downloads, медиатеке (файлы больше 100 МБ, т. е. сами фильмы, ClamAV пропускает)"],
         ["Чистых проверок", f"{clean} из последних {len(recent)}"],
     ]
+    if checked_dt and started_dt and checked_dt - started_dt > timedelta(hours=1):
+        facts.insert(1, ["Новых файлов нет, проверка не нужна", _fmt_dt(checked_dt)])
     if scanned:
         facts.insert(3, ["Проверено файлов", _fmt_int(scanned.group(1))])
     return {**base, "level": level, "summary": summary, "facts": facts,
