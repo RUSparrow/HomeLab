@@ -13,7 +13,13 @@ NEW_STAMP="$(mktemp)"
 # Свои данные служб (метрики, логи, базы) меняются каждый день — их не считаем.
 # Первая проверка — всё целиком.
 NEWER=(); [ -f "$STAMP" ] && NEWER=(-cnewer "$STAMP")
+LAST="$(ls "$BASE"/reports/scan-*.log 2>/dev/null | tail -1)"
 {
+  # Найденное в прошлый раз проверяем снова, пока оно лежит на диске.
+  [ -n "$LAST" ] && sed -n 's|^/scan/\(.*\): .* FOUND$|\1|p' "$LAST" | while read -r f; do
+    f="$(echo "$f" | sed -e 's|^homelab|/home/sparrow/HomeLab|' -e 's|^downloads|/home/sparrow/Downloads|' -e 's|^media|/mnt/media|')"
+    [ -f "$f" ] && echo "$f"
+  done
   find /home/sparrow/HomeLab -xdev \( -name .git -o -path "$BASE" \
       -o -path '/home/sparrow/HomeLab/monitoring/*/data' \
       -o -path /home/sparrow/HomeLab/tools/homeassistant/data \
@@ -21,12 +27,14 @@ NEWER=(); [ -f "$STAMP" ] && NEWER=(-cnewer "$STAMP")
       -o -path /home/sparrow/HomeLab/graphify-out \) -prune \
     -o -type f "${NEWER[@]}" -print
   find /home/sparrow/Downloads /mnt/media -type f "${NEWER[@]}" -print
-} 2>/dev/null | sed -e 's|^/home/sparrow/HomeLab|/scan/homelab|' \
+} 2>/dev/null | sort -u | sed -e 's|^/home/sparrow/HomeLab|/scan/homelab|' \
                     -e 's|^/home/sparrow/Downloads|/scan/downloads|' \
                     -e 's|^/mnt/media|/scan/media|' > "$LIST"
 
 if [ ! -s "$LIST" ]; then
-  echo "$(date -Is) nothing changed since last scan, skipped" >> "$BASE/reports/skipped.log"
+  # Короткий отчёт, чтобы панель видела: проверка была не нужна.
+  printf 'ClamAV scheduled scan\nStarted: %s\nSkipped: no new or changed files\n\nInfected files: 0\nClamAV exit code: 0\n' \
+    "$(date -Is)" > "$REPORT"
   touch -r "$NEW_STAMP" "$STAMP"; rm -f "$NEW_STAMP"
   exit 0
 fi
@@ -88,5 +96,13 @@ trap cleanup EXIT
   echo
   echo "ClamAV exit code: $RESULT"
   echo "Finished: $(date -Is)"
+
+  # Нашёл вирус или сломался — сразу сообщение в Telegram.
+  if [ "$RESULT" -eq 1 ]; then
+    { echo "ClamAV нашёл заражённые файлы:"; grep ' FOUND$' "$REPORT" | sed 's|^/scan/||' | head -20
+      echo "Отчёт: $REPORT"; } | /home/sparrow/.local/bin/tg-notify
+  elif [ "$RESULT" -ne 0 ]; then
+    /home/sparrow/.local/bin/tg-notify "ClamAV: ночная проверка завершилась с ошибкой ($RESULT). Отчёт: $REPORT"
+  fi
   exit "$RESULT"
 } > "$REPORT" 2>&1
