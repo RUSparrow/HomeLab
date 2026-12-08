@@ -58,10 +58,10 @@ class CliTest(unittest.TestCase):
         self.assertIn("20261208-120000-4242", buf.getvalue())
         self.assertIn("frozen", buf.getvalue())
 
-    def test_first_run_starts_7_day_learning(self):
+    def test_first_run_starts_14_day_learning(self):
         self.assertEqual(bg.current_mode(), "learn")
         until = json.loads((bg.STATE_DIR / "state.json").read_text())["learn_until"]
-        self.assertAlmostEqual(until - time.time(), 7 * 86400, delta=60)
+        self.assertAlmostEqual(until - time.time(), 14 * 86400, delta=60)
 
     def test_mode_switches_to_enforce_after_learning(self):
         (bg.STATE_DIR / "state.json").write_text(json.dumps({"learn_until": time.time() - 1}))

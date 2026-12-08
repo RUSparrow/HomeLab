@@ -725,7 +725,7 @@ def release(iid: str, trust: bool = False) -> dict:
     return inc
 
 
-LEARN_DAYS = 7
+LEARN_DAYS = 14
 
 
 def _state() -> dict:
@@ -739,7 +739,7 @@ def _state() -> dict:
 
 
 def current_mode() -> str:
-    """learn — первые 7 дней после установки (только сообщать), потом enforce."""
+    """learn — первые 14 дней после установки (только сообщать), потом enforce."""
     return "learn" if time.time() < _state()["learn_until"] else "enforce"
 
 
@@ -805,7 +805,7 @@ def serve() -> None:
             if mode != w.mode:
                 log(f"режим: {w.mode} → {mode}")
                 if mode == "enforce":
-                    NOTIFY("🪤 Baitguard: неделя обучения закончилась, теперь чужие программы у приманок замораживаются.")
+                    NOTIFY("🪤 Baitguard: две недели обучения закончились, теперь чужие программы у приманок замораживаются.")
                 w.mode = mode
             m = (CONF / "allow.toml").stat().st_mtime
             if m != rules_mtime:
