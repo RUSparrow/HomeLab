@@ -1,0 +1,31 @@
+# Приманки: поддельные секреты там, где их ищут программы-воры.
+# Содержимое генерируется при установке (`baitguard plant`) и в git не попадает.
+# Пути — относительно домашней папки sparrow. Вне ~/HomeLab: её читает Syncthing и другие службы.
+
+[[bait]]
+path = "~/.ssh/id_ed25519_backup"
+kind = "ssh_key"
+
+[[bait]]
+path = "~/.aws/credentials"
+kind = "aws"
+
+[[bait]]
+path = "~/.config/gcloud/application_default_credentials.json"
+kind = "gcloud"
+
+[[bait]]
+path = "~/wallets/seed-phrase.txt"
+kind = "wallet_seed"
+
+[[bait]]
+path = "~/.env.production"
+kind = "env"
+
+[[bait]]
+path = "~/.mozilla/firefox/k3x9q2wd.default-release/logins.json"
+kind = "firefox_logins"
+
+[[bait]]
+path = "~/.config/Bitwarden/data.json"
+kind = "bitwarden"
