@@ -6,6 +6,10 @@
 Проект: docs/superpowers/specs/2026-12-08-baitguard-design.md
 """
 import base64
+import ctypes
+import select
+import struct
+import time
 import fnmatch
 import re
 import subprocess
@@ -198,6 +202,136 @@ def is_allowed(proc: Proc, rules: list[dict]) -> bool:
         if checks and all(checks):
             return True
     return False
+
+
+# ------------------------------------------------------------------ перехват (fanotify)
+
+FAN_CLOEXEC, FAN_NONBLOCK, FAN_CLASS_NOTIF, FAN_CLASS_CONTENT = 0x01, 0x02, 0x00, 0x04
+FAN_UNLIMITED_QUEUE, FAN_REPORT_DFID_NAME = 0x10, 0x400 | 0x800
+FAN_MARK_ADD = 0x01
+FAN_OPEN_PERM, FAN_MOVED_FROM, FAN_DELETE = 0x00010000, 0x00000040, 0x00000200
+FAN_ALLOW, FAN_DENY = 0x01, 0x02
+AT_FDCWD = -100
+_META = struct.Struct("=IBBHQii")   # event_len, vers, reserved, metadata_len, mask, fd, pid
+
+_libc = ctypes.CDLL(None, use_errno=True)
+_libc.fanotify_init.argtypes = [ctypes.c_uint, ctypes.c_uint]
+_libc.fanotify_mark.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_uint64, ctypes.c_int, ctypes.c_char_p]
+
+
+def _check(rc: int, what: str) -> int:
+    if rc < 0:
+        e = ctypes.get_errno()
+        raise OSError(e, f"{what}: {os.strerror(e)}")
+    return rc
+
+
+class Watcher:
+    """Сторож приманок. on_catch(proc, bait, mode) — кто-то чужой открыл приманку
+    (в enforce вызывается ДО ответа ядру: процесс ещё стоит в open()).
+    on_tamper(proc|None, bait, pid) — приманку удалили или переименовали; она уже возвращена.
+    proc — None, если удаливший процесс успел завершиться."""
+
+    def __init__(self, baits, home, rules, mode, on_catch, on_tamper=None):
+        self.baits, self.home, self.rules, self.mode = list(baits), home, rules, mode
+        self.on_catch, self.on_tamper = on_catch, on_tamper
+        self._stop = False
+        self.perm = _check(_libc.fanotify_init(FAN_CLASS_CONTENT | FAN_CLOEXEC | FAN_UNLIMITED_QUEUE, os.O_RDONLY),
+                           "fanotify_init")
+        self.notif = _check(_libc.fanotify_init(FAN_CLASS_NOTIF | FAN_CLOEXEC | FAN_NONBLOCK | FAN_REPORT_DFID_NAME,
+                                                os.O_RDONLY), "fanotify_init")
+        self.mark_all()
+
+    def path_of(self, bait: Bait) -> str:
+        return resolve(bait, self.home)
+
+    def mark_all(self) -> None:
+        plant(self.baits, self.home)
+        for b in self.baits:
+            p = self.path_of(b).encode()
+            _check(_libc.fanotify_mark(self.perm, FAN_MARK_ADD, FAN_OPEN_PERM, AT_FDCWD, p), "fanotify_mark")
+            _check(_libc.fanotify_mark(self.notif, FAN_MARK_ADD, FAN_DELETE | FAN_MOVED_FROM, AT_FDCWD,
+                                       os.path.dirname(p)), "fanotify_mark dir")
+
+    def stop(self) -> None:
+        self._stop = True
+
+    def run(self) -> None:
+        while not self._stop:
+            ready, _, _ = select.select([self.perm, self.notif], [], [], 0.5)
+            if self.perm in ready:
+                self._handle_perm(os.read(self.perm, 4096))
+            if self.notif in ready:
+                self._handle_notif()
+        os.close(self.perm)
+        os.close(self.notif)
+
+    def _events(self, buf: bytes):
+        off = 0
+        while off + _META.size <= len(buf):
+            length, _, _, _, mask, fd, pid = _META.unpack_from(buf, off)
+            yield mask, fd, pid
+            off += length
+
+    def _bait_by_fd(self, fd: int) -> Bait | None:
+        try:
+            st = os.fstat(fd)
+        except OSError:
+            return None
+        for b in self.baits:
+            try:
+                bst = os.stat(self.path_of(b))
+            except OSError:
+                continue
+            if (bst.st_dev, bst.st_ino) == (st.st_dev, st.st_ino):
+                return b
+        return None
+
+    def _handle_perm(self, buf: bytes) -> None:
+        for mask, fd, pid in self._events(buf):
+            verdict = FAN_ALLOW
+            try:
+                if pid != os.getpid():
+                    proc = identify(pid)
+                    if proc is None or not is_allowed(proc, self.rules):
+                        bait = self._bait_by_fd(fd) or self.baits[0]
+                        if self.mode == "enforce":
+                            verdict = FAN_DENY
+                        try:
+                            self.on_catch(proc or Proc(pid, "?", [], None, None, -1, []), bait, self.mode)
+                        except Exception as e:  # сторож не должен падать из-за обработчика
+                            log(f"on_catch: {e!r}")
+            finally:
+                os.write(self.perm, struct.pack("=iI", fd, verdict))
+                os.close(fd)
+
+    def _handle_notif(self) -> None:
+        pids = []
+        while True:
+            try:
+                buf = os.read(self.notif, 4096)
+            except BlockingIOError:
+                break
+            pids += [pid for _, _, pid in self._events(buf)]
+        missing = [b for b in self.baits if not os.path.exists(self.path_of(b))]
+        if not missing:
+            return
+        pids = [pid for pid in pids if pid != os.getpid()]
+        pid = pids[0] if pids else 0
+        proc = identify(pid) if pid else None   # быстрый rm к этому моменту уже завершился
+        plant(missing, self.home)
+        for b in missing:
+            p = self.path_of(b).encode()
+            _check(_libc.fanotify_mark(self.perm, FAN_MARK_ADD, FAN_OPEN_PERM, AT_FDCWD, p), "fanotify_mark")
+            if self.on_tamper:
+                try:
+                    self.on_tamper(proc, b, pid)
+                except Exception as e:
+                    log(f"on_tamper: {e!r}")
+
+
+def log(msg: str) -> None:
+    print(time.strftime("%F %T"), msg, flush=True)
 
 
 # ------------------------------------------------------------------ команды
