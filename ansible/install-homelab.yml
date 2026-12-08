@@ -499,3 +499,4 @@
           - "5. Данные из бэкапа: games/minecraft/data, tools/syncthing/data, web/business-card/profile.json."
           - "6. Paperclip: первый запуск и настройка — tools/paperclip/README.md."
           - "7. Диски: впишите UUID в group_vars/all.yml (data_disks) и запустите --tags storage."
+          - "8. Tailscale Funnel (Home Assistant и сайты грузоперевозок): вход по ссылке из docker logs tailscale / ts-line / ts-furgon / ts-tent, или перенесите их папки data из бэкапа."

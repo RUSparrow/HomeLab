@@ -39,6 +39,7 @@ ansible-playbook install-homelab.yml -K
 4. **Plex** — привязать к аккаунту, библиотеку восстановить из бэкапа `/var/lib/plexmediaserver`.
 5. **Данные из бэкапа** — мир Minecraft, Syncthing, база PriceFinder (по желанию: она пересобирается поиском).
 6. **Paperclip** — первый запуск и правка конфига: `tools/paperclip/README.md`.
+7. **Tailscale Funnel** — вход по ссылке из `docker logs` (контейнеры `tailscale`, `ts-line`, `ts-furgon`, `ts-tent`) или их папки `data` из бэкапа.
 
 ## HTTPS сайтов
 

@@ -1,0 +1,26 @@
+# Сайты грузоперевозок в интернет через Tailscale Funnel: https://<имя>.<tailnet>.ts.net.
+# Сами сайты отдаёт шлюз (web/gateway, порты 8085–8087), здесь только выход наружу.
+# Порты на роутере не открыты, домашний IP не виден. Userspace: сеть хоста не трогает.
+# Первый вход: ссылка в `docker logs ts-<имя>`.
+x-ts: &ts
+  image: tailscale/tailscale:stable
+  network_mode: host
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
+
+services:
+  ts-line:
+    <<: *ts
+    container_name: ts-line
+    environment: { TS_USERSPACE: "true", TS_STATE_DIR: /var/lib/tailscale, TS_SERVE_CONFIG: /serve.json, TS_HOSTNAME: line }
+    volumes: [./data/line:/var/lib/tailscale, ./tailscale/line.json:/serve.json:ro]
+  ts-furgon:
+    <<: *ts
+    container_name: ts-furgon
+    environment: { TS_USERSPACE: "true", TS_STATE_DIR: /var/lib/tailscale, TS_SERVE_CONFIG: /serve.json, TS_HOSTNAME: furgon }
+    volumes: [./data/furgon:/var/lib/tailscale, ./tailscale/furgon.json:/serve.json:ro]
+  ts-tent:
+    <<: *ts
+    container_name: ts-tent
+    environment: { TS_USERSPACE: "true", TS_STATE_DIR: /var/lib/tailscale, TS_SERVE_CONFIG: /serve.json, TS_HOSTNAME: tent }
+    volumes: [./data/tent:/var/lib/tailscale, ./tailscale/tent.json:/serve.json:ro]
