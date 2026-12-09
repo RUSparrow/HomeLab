@@ -1,12 +1,27 @@
 #!/usr/bin/env bash
-# Принудительная команда для SSH-ключа игрового ПК (authorized_keys: command="…/osta-ssh",restrict).
-# Ключ умеет только это:
+# Принудительная команда для SSH-ключей игрового ПК (authorized_keys: command="…/osta-ssh[ baitguard]",restrict).
+# Ключ сторожа лотов (без аргумента) умеет только:
 #   ssh srv              — текст из stdin → tg-notify (обычное уведомление, как раньше)
 #   ssh srv alert <лот>  — текст из stdin → алерт osta-bot с кнопками «Следить / Забыть»
 #   ssh srv list         — JSON выбранного: {"watch": [...], "forget": [...]}
+# Ключ службы Baitguard (аргумент baitguard) умеет только:
+#   ssh srv bg-alert <id>  — текст из stdin → алерт «Карантин / Удалить / Отпустить»
+#   ssh srv bg-decisions   — JSON {id: решение}
+#   ssh srv bg-done <id>   — решение выполнено
 set -euo pipefail
 read -r -a cmd <<< "${SSH_ORIGINAL_COMMAND:-}"
 bot=/home/sparrow/HomeLab/tools/osta-bot/osta_bot.py
+id_re='^pc-[0-9]{8}-[0-9]{6}-[0-9]{1,7}$'
+if [[ ${1:-} == baitguard ]]; then
+  case "${cmd[0]:-}" in
+    bg-alert)     [[ ${#cmd[@]} -eq 2 && ${cmd[1]} =~ $id_re ]] || { echo "usage: bg-alert <id>" >&2; exit 2; }
+                  exec python3 "$bot" bgsend "${cmd[1]}" ;;
+    bg-decisions) [[ ${#cmd[@]} -eq 1 ]] || exit 2; exec python3 "$bot" bglist ;;
+    bg-done)      [[ ${#cmd[@]} -eq 2 && ${cmd[1]} =~ $id_re ]] || { echo "usage: bg-done <id>" >&2; exit 2; }
+                  exec python3 "$bot" bgdone "${cmd[1]}" ;;
+    *)            echo "osta-ssh: разрешено только: bg-alert <id> | bg-decisions | bg-done <id>" >&2; exit 2 ;;
+  esac
+fi
 case "${cmd[0]:-}" in
   "")    exec /home/sparrow/.local/bin/tg-notify ;;
   alert) [[ ${#cmd[@]} -eq 2 && ${cmd[1]} =~ ^[0-9]{4,12}$ ]] || { echo "usage: alert <лот>" >&2; exit 2; }

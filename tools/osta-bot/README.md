@@ -13,6 +13,11 @@
   - `ssh sparrow@spalab.duckdns.org` + текст в stdin → обычное уведомление `tg-notify` (как раньше);
   - `ssh sparrow@spalab.duckdns.org alert <лот>` + текст в stdin → алерт с кнопками;
   - `ssh sparrow@spalab.duckdns.org list` → `{"watch": [...], "forget": [...]}`.
+- Baitguard на ПК (`security/baitguard/windows`) ходит своим ключом с `command="…/osta-ssh baitguard",restrict`. Этот ключ умеет только:
+  - `bg-alert <id>` + текст → алерт с кнопками **«🗄 Карантин / 🗑 Удалить / ✅ Отпустить»**;
+  - `bg-decisions` → `{id: "quarantine"|"delete"|"release"}` (ключ `bg` в `state.json`);
+  - `bg-done <id>` → ПК выполнил решение.
+- Тесты: `python3 -m unittest tools/osta-bot/test_osta_bot.py`.
 - Нажимать кнопки может только ID из `~/.claude/channels/telegram/access.json`.
 
 ## Установка
