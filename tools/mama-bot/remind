@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Напоминание маме в Telegram через systemd --user таймер.
+# remind "ГГГГ-ММ-ДД ЧЧ:ММ" "текст" | remind --every "<OnCalendar>" "текст" | remind --list | remind --cancel <имя>
+set -euo pipefail
+DIR="$HOME/.claude/channels/telegram"
+case "${1:-}" in
+  --list) systemctl --user list-timers 'remind-*' --all --no-pager
+          for u in $(systemctl --user list-units 'remind-*.service' --all --plain --no-legend | awk '{print $1}'); do
+            echo "$u: $(systemctl --user show -p Description --value "$u")"; done; exit ;;
+  --cancel) systemctl --user stop "${2%.*}.timer" "${2%.*}.service" 2>/dev/null; echo "отменено: $2"; exit ;;
+  --every) shift; WHEN="$1"; KIND=every ;;
+  *) WHEN="$1"; KIND=once ;;
+esac
+TEXT="$2"; NAME="remind-$(date +%s%N | tail -c 8)"
+[ "$KIND" = once ] && date -d "$WHEN" >/dev/null   # проверка формата
+CHAT=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["allowFrom"][0])' "$DIR/access.json")
+systemd-run --user --quiet --unit "$NAME" --description "$TEXT" --on-calendar "$WHEN" \
+  $([ "$KIND" = once ] && echo --timer-property=RemainAfterElapse=no) \
+  "$HOME/.local/bin/mama-send" "$CHAT" "🔔 Напоминание: $TEXT"
+echo "создано: $NAME — $WHEN — $TEXT"

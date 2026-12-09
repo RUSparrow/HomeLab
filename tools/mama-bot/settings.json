@@ -1,0 +1,7 @@
+{
+  "permissions": { "defaultMode": "bypassPermissions" },
+  "enabledPlugins": { "telegram@claude-plugins-official": true },
+  "language": "russian",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark"
+}

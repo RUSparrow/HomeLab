@@ -486,6 +486,11 @@
             owner: "{{ homelab_user }}"
             force: true
 
+        - name: Бот для мамы (пользователь mama, своя сессия Claude, tools/mama-bot)
+          ansible.builtin.command: "{{ homelab_path }}/tools/mama-bot/install.sh"
+          register: mama_bot
+          changed_when: "'Successfully installed' in mama_bot.stdout"
+
         - name: Команда tg-notify (сообщение пользователю в Telegram)
           ansible.builtin.file:
             src: "{{ homelab_path }}/tools/claude-telegram/tg-notify"
@@ -532,6 +537,7 @@
           - "1. VPN: поставьте Amnezia через приложение AmneziaVPN по SSH (манифест VPN не трогает)."
           - "2. Claude: войдите — `claude` в терминале, затем плагины: claude plugin install frontend-design@claude-plugins-official telegram@claude-plugins-official"
           - "3. Telegram для Claude: токен в ~/.claude/channels/telegram/.env, привязка через /telegram:access (см. tools/claude-telegram/README.md)."
+          - "3a. Бот для мамы: токены и привязка — tools/mama-bot/README.md."
           - "4. Plex: откройте http://<сервер>:32400/web и привяжите к аккаунту; библиотеку восстановите из бэкапа /var/lib/plexmediaserver."
           - "5. Данные из бэкапа: games/minecraft/data, tools/syncthing/data, web/business-card/profile.json."
           - "6. Paperclip: первый запуск и настройка — tools/paperclip/README.md."

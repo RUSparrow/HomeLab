@@ -1,0 +1,12 @@
+[Unit]
+Description=Claude for mama in Telegram (tmux session "mama")
+After=default.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/tmux new-session -d -s mama -c %h %h/.local/bin/mama-bot.sh
+ExecStop=/usr/bin/tmux kill-session -t mama
+
+[Install]
+WantedBy=default.target

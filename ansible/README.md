@@ -36,6 +36,7 @@ ansible-playbook install-homelab.yml -K
    не трогает: ошибка там отрезает доступ к серверу (правила — в `~/.claude/CLAUDE.md`).
 2. **Claude Code** — войти (`claude`) и поставить плагины `frontend-design` и `telegram`.
 3. **Telegram-бот Claude** — токен в `~/.claude/channels/telegram/.env`, привязка `/telegram:access`.
+   Бот для мамы — `tools/mama-bot/README.md` (свой токен бота и `claude setup-token`).
 4. **Plex** — привязать к аккаунту, библиотеку восстановить из бэкапа `/var/lib/plexmediaserver`.
 5. **Данные из бэкапа** — мир Minecraft, Syncthing, база PriceFinder (по желанию: она пересобирается поиском).
 6. **Paperclip** — первый запуск и правка конфига: `tools/paperclip/README.md`.
