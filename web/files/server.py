@@ -18,6 +18,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+import media
 from ops import MEDIA, Ops, OpError
 
 try:
@@ -45,6 +46,7 @@ LANGS = {  # расширение → язык highlight.js
     "ini": "ini", "cfg": "ini", "toml": "ini", "service": "ini", "timer": "ini", "local": "ini",
     "example": "ini", "env": "ini", "go": "go", "rs": "rust", "java": "java",
 }
+WATCH = media.Watch(os.environ.get("WATCH_FILE", os.path.join(REPO, "web/files/data/watch.json")))
 MARKS = {"M": "изменён", "A": "новый", "?": "новый", "D": "удалён", "R": "переименован"}
 
 
@@ -188,7 +190,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=10">
+<link rel="stylesheet" href="/static/style.css?v=11">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <div class="lab-bar">
   <a class="lab-bar__brand" data-port="8080"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1c1d21"/><path d="M7 10h7l2 2h9v11H7z" fill="none" stroke="#fbb26a" stroke-width="2" stroke-linejoin="round"/></svg>HomeLab</a>
@@ -216,7 +218,7 @@ def dir_body(snap, folder, trash_count):
         pin = full == MEDIA
         ext = "" if is_dir else (posixpath.splitext(it["name"])[1][1:].lower())
         kind = f"Папка · {it['count']} файл." if is_dir else (ext.upper() if ext else "Файл")
-        href = f"/browse/{quote(full)}" if is_dir else f"/view/{quote(full)}"
+        href = f"/browse/{quote(full)}" if is_dir else f"/{'play' if media.is_video(full) else 'view'}/{quote(full)}"
         ico = f'<i class="ico{" ico--plex" if pin else " ico--dir" if is_dir else ""}"></i>'
         name = f'{ico}{e(it["name"])}' if gone else f'<a href="{href}">{ico}{e(it["name"])}</a>'
         if pin:
@@ -245,8 +247,34 @@ def dir_body(snap, folder, trash_count):
   <span class="bar__sel" id="sel-info"></span>{trash}
   <input type="file" id="upload-input" multiple hidden>
 </div>
-<table class="list" id="list"><thead><tr>{head}<th class="more"></th></tr></thead><tbody>{"".join(rows)}</tbody></table>
+{continue_strip(snap) if folder == MEDIA else ""}<table class="list" id="list"><thead><tr>{head}<th class="more"></th></tr></thead><tbody>{"".join(rows)}</tbody></table>
 <div class="drop" id="drop" hidden><p>Отпустите, чтобы загрузить в «{e(folder or "HomeLab")}»</p></div>"""
+
+
+def continue_strip(snap):
+    """«Продолжить просмотр» над списком папки Plex."""
+    items = WATCH.recent(snap.visible)
+    if not items:
+        return ""
+    cards = "".join(
+        f'<a class="cw" href="/play/{quote(p)}"><b>{e(posixpath.splitext(posixpath.basename(p))[0])}</b>'
+        f'<span>{e(posixpath.dirname(p)[len(MEDIA) + 1:] or "Фильмы")} · осталось {round((w["dur"] - w["pos"]) / 60)} мин</span>'
+        f'<i style="--p:{w["pos"] / w["dur"] * 100:.1f}%"></i></a>' for p, w in items)
+    return f'<h2 class="cw-title">Продолжить просмотр</h2><div class="cw-row">{cards}</div>'
+
+
+def play_page(path):
+    folder = posixpath.dirname(path)
+    return f"""<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e0e">
+<title>{e(posixpath.basename(path))} · Плеер</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2.8h4.6c.5 0 .9.3 1 .7l4.6 13.7H4.1L8.7 3.5c.1-.4.5-.7 1-.7z' fill='%23ff8800'/%3E%3Crect x='2.5' y='17.2' width='19' height='3.6' rx='1.2' fill='%23ff8800'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/player.css?v=2">
+</head><body class="pl-body" data-path="{e(path)}" data-back="{e("/browse/" + quote(folder) if folder else "/")}">
+<script src="/static/player.js?v=3"></script>
+</body></html>"""
 
 
 def trash_body(items):
@@ -317,6 +345,8 @@ def file_body(snap, path):
     meta = (f'<p class="meta">{human_size(st.st_size)} · изменён {when(st.st_mtime)}'
             f'{" · <b>" + e(mark) + "</b>" if mark else ""} · <a href="/raw/{quote(path)}" download>скачать</a>'
             f'{f" · <a class=edit-link href=/edit/{quote(path)}>редактировать</a>" if editable(full) else ""}</p>')
+    if media.is_video(path):
+        return meta + f'<p><a class="btn btn--accent" href="/play/{quote(path)}">▶ Смотреть</a></p>'
     if ext in IMAGES:
         return meta + f'<div class="image"><img src="/raw/{quote(path)}" alt="{e(path)}"></div>'
     if st.st_size > MAX_PREVIEW:
@@ -379,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
             snap = snapshot()
         except subprocess.CalledProcessError:
             return self.send(500, "git недоступен", "text/plain; charset=utf-8")
-        for prefix in ("/browse/", "/view/", "/edit/", "/raw/", "/"):
+        for prefix in ("/browse/", "/view/", "/edit/", "/raw/", "/play/", "/stream/", "/api/media/", "/api/seek/", "/api/subs/", "/"):
             if url.startswith(prefix):
                 path = clean_path(url[len(prefix):])
                 break
@@ -405,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
             if not snap.visible(path):
                 return self.not_found(snap)
             return self.send(200, page(posixpath.basename(path), path, file_body(snap, path), snap))
+        if url.startswith(("/play/", "/stream/", "/api/media/", "/api/seek/", "/api/subs/")):
+            return self.play_media(url, path, snap)
         if url.startswith("/raw/"):
             full = os.path.join(REPO, path)
             if not snap.visible(path) or not os.path.isfile(full):
@@ -428,6 +460,49 @@ class Handler(BaseHTTPRequestHandler):
                         pass   # скачивание отменили
             return
         return self.not_found(snap)
+
+
+    def play_media(self, url, path, snap):
+        full = os.path.join(REPO, path)
+        if not snap.visible(path) or not media.is_video(path) or not os.path.isfile(full):
+            return self.not_found(snap)
+        if url.startswith("/play/"):
+            return self.send(200, play_page(path))
+        q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        num = lambda k: float(q.get(k) or 0)
+        js = lambda obj: self.send(200, json.dumps(obj, ensure_ascii=False), "application/json; charset=utf-8")
+        try:
+            info = media.probe(full)
+        except (subprocess.SubprocessError, ValueError, OSError):
+            return self.send(500, json.dumps({"error": "ffprobe не смог прочитать файл — возможно, он повреждён"},
+                                             ensure_ascii=False), "application/json; charset=utf-8")
+        if url.startswith("/api/media/"):
+            folder = posixpath.dirname(path)
+            stem = posixpath.splitext(posixpath.basename(path))[0]
+            names = [it["name"] for it in snap.listing(folder) if it["kind"] == "file"]
+            join = lambda n: f"{folder}/{n}" if folder else n
+            eps = sorted((n for n in names if media.is_video(n)), key=media.natural)
+            return js({**info, "path": path,
+                       "external": [{"name": n, "path": join(n)} for n in sorted(names)
+                                    if posixpath.splitext(n)[1].lower() in media.SUB_FILES and n.startswith(stem)],
+                       "episodes": [{"name": n, "path": join(n), "watch": WATCH.get(join(n))} for n in eps] if len(eps) > 1 and folder != MEDIA else [],   # в корне Plex — фильмы, не серии
+                       "watch": WATCH.get(path)})
+        if url.startswith("/api/seek/"):
+            return js({"t": media.keyframe(full, num("t"), info["start"])})
+        if url.startswith("/api/subs/"):
+            n = int(num("s"))
+            if not (0 <= n < len(info["subs"])) or not info["subs"][n]["text"]:
+                return self.not_found(snap)
+            text, done = media.subtitles(full, n, info)
+            return js({"vtt": text, "done": done})
+        # /stream/: поток fMP4 до конца файла; длина заранее неизвестна — конец ответа = закрытие соединения
+        cmd = media.stream_cmd(full, num("t"), int(num("a")), q.get("q", "1080"), info)
+        self.send_response(200)
+        for k, v in (("Content-Type", "video/mp4"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")):
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            media.stream(self.wfile.write, cmd)
 
 
 # ---------- подсказки кода ----------
@@ -491,6 +566,12 @@ def _api(handler, action, data):
             raise OpError("ИИ недоступен")
     if action == "ftp" and ftp:
         return {"ftp": ftp.start(OPS) if data.get("on") else ftp.stop()}
+    if action == "watch":
+        path = clean_path(str(data.get("path", "")))
+        if not path or not media.is_video(path) or not snapshot().visible(path):
+            raise OpError("Нет такого видео")
+        WATCH.set(path, data.get("pos", 0), data.get("dur", 0))
+        return {"text": ""}   # как у подсказок: файлы не менялись, снимок git не сбрасываем
     if action == "restore":
         return {"done": OPS.restore(data.get("id", ""))}
     if action == "purge":
