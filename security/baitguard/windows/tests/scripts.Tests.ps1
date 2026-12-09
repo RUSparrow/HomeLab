@@ -24,3 +24,28 @@ Describe 'Кодировка' {
         ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) | Should -BeTrue
     }
 }
+
+Describe 'Установка' {
+    It '<_> разбирается и сохранён с BOM' -ForEach @('install.ps1', 'uninstall.ps1') {
+        $errs = $null
+        [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root $_), [ref]$null, [ref]$errs) | Out-Null
+        $errs | Should -BeNullOrEmpty
+        $b = [IO.File]::ReadAllBytes((Join-Path $root $_))
+        ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) | Should -BeTrue
+    }
+    It 'закрывает папки от пользователя (ACL без наследования)' {
+        Get-Content (Join-Path $root 'install.ps1') -Raw | Should -Match 'SetAccessRuleProtection\(\$true'
+    }
+    It 'регистрирует задания Baitguard (SYSTEM) и Baitguard-Agent' {
+        $src = Get-Content (Join-Path $root 'install.ps1') -Raw
+        $src | Should -Match "Register-ScheduledTask -TaskName 'Baitguard'"
+        $src | Should -Match "Register-ScheduledTask -TaskName 'Baitguard-Agent'"
+        $src | Should -Match 'S-1-5-18|SYSTEM'
+    }
+    It 'печатает строку ключа для сервера с режимом baitguard' {
+        Get-Content (Join-Path $root 'install.ps1') -Raw | Should -Match 'osta-ssh baitguard",restrict'
+    }
+    It 'включает обучение на 14 дней' {
+        Get-Content (Join-Path $root 'install.ps1') -Raw | Should -Match "mode learn -Days 14|'mode', 'learn', '-Days', '14'"
+    }
+}

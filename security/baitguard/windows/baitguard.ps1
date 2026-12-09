@@ -522,7 +522,7 @@ function Invoke-Run {
 # ---------- окно для пользователя ----------
 
 function Invoke-Agent {
-    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $seenFile = Join-Path $env:LOCALAPPDATA 'Baitguard\seen.txt'
     New-Item -ItemType Directory -Path (Split-Path $seenFile) -Force | Out-Null
     while ($true) {

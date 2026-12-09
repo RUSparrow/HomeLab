@@ -40,7 +40,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `tools/ollama` | локальный ИИ (Qwen2.5-Coder 1.5B, 4 ядра): подсказки кода в редакторе :8088; порты наружу не открыты | |
 | `tools/syncthing` :8384 | | |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
-| `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root) | `baitguard/README.md` |
+| `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
 | `media/` | Plex (нативный, не Docker), Samba | |
 | `games/minecraft` | :55555, запускается вручную | |
 | `ansible/` | манифест: установка всего сервера на новый ПК | `README.md`, `group_vars/all.yml` |
