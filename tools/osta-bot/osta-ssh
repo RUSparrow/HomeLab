@@ -8,6 +8,7 @@
 #   ssh srv bg-alert <id>  — текст из stdin → алерт «Карантин / Удалить / Отпустить»
 #   ssh srv bg-decisions   — JSON {id: решение}
 #   ssh srv bg-done <id>   — решение выполнено
+#   ssh srv bg-note        — текст из stdin → tg-notify (обучение, «приманку вернул» — без кнопок)
 set -euo pipefail
 read -r -a cmd <<< "${SSH_ORIGINAL_COMMAND:-}"
 bot=/home/sparrow/HomeLab/tools/osta-bot/osta_bot.py
@@ -19,7 +20,8 @@ if [[ ${1:-} == baitguard ]]; then
     bg-decisions) [[ ${#cmd[@]} -eq 1 ]] || exit 2; exec python3 "$bot" bglist ;;
     bg-done)      [[ ${#cmd[@]} -eq 2 && ${cmd[1]} =~ $id_re ]] || { echo "usage: bg-done <id>" >&2; exit 2; }
                   exec python3 "$bot" bgdone "${cmd[1]}" ;;
-    *)            echo "osta-ssh: разрешено только: bg-alert <id> | bg-decisions | bg-done <id>" >&2; exit 2 ;;
+    bg-note)      [[ ${#cmd[@]} -eq 1 ]] || exit 2; exec /home/sparrow/.local/bin/tg-notify ;;
+    *)            echo "osta-ssh: разрешено только: bg-alert <id> | bg-decisions | bg-done <id> | bg-note" >&2; exit 2 ;;
   esac
 fi
 case "${cmd[0]:-}" in

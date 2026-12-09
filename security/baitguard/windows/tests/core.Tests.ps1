@@ -212,3 +212,15 @@ Describe 'Совместимость с PowerShell 5.1' {
         }
     }
 }
+
+Describe 'Get-ScriptFromCommandLine' {
+    It 'находит скрипт у хоста' {
+        Get-ScriptFromCommandLine '"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoP -File "C:\Users\u\AppData\Local\Temp\a b.ps1" -x' | Should -Be 'C:\Users\u\AppData\Local\Temp\a b.ps1'
+        Get-ScriptFromCommandLine 'python.exe C:\t\steal.py --all' | Should -Be 'C:\t\steal.py'
+        Get-ScriptFromCommandLine 'wscript.exe //B C:\t\x.vbs' | Should -Be 'C:\t\x.vbs'
+    }
+    It 'нет скрипта — пусто' {
+        Get-ScriptFromCommandLine 'cmd.exe /c dir' | Should -BeNullOrEmpty
+        Get-ScriptFromCommandLine '' | Should -BeNullOrEmpty
+    }
+}

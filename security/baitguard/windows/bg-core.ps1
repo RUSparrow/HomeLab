@@ -1,4 +1,4 @@
-# Baitguard для Windows — логика без вызовов WinAPI (тестируется Pester на сервере).
+﻿# Baitguard для Windows — логика без вызовов WinAPI (тестируется Pester на сервере).
 # Только PowerShell 5.1: без ??, ?., тернарного оператора и ConvertFrom-Json -AsHashtable.
 # Процесс — hashtable @{Pid; ParentPid; Name; Path; Signer; CommandLine}; Signer — Subject подписи или $null.
 
@@ -186,4 +186,17 @@ function Test-LearnReportDue($state, [string]$path, [datetime]$now) {
     if ($last -and ($now - $last).TotalMinutes -lt 60) { return $false }
     $state[$path] = $now
     return $true
+}
+
+function Get-ScriptFromCommandLine([string]$cmdline) {
+    # Первый аргумент (не сама программа) с расширением скрипта — путь к скрипту хоста.
+    if (-not $cmdline) { return $null }
+    $exts = @('.ps1', '.psm1', '.py', '.pyw', '.js', '.jse', '.vbs', '.vbe', '.wsf', '.bat', '.cmd', '.hta', '.jar')
+    $tokens = @([regex]::Matches($cmdline, '"([^"]*)"|(\S+)') | ForEach-Object {
+            if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
+    for ($i = 1; $i -lt $tokens.Count; $i++) {
+        $ext = [IO.Path]::GetExtension($tokens[$i]).ToLowerInvariant()
+        if ($exts -contains $ext) { return $tokens[$i] }
+    }
+    return $null
 }

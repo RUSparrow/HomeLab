@@ -16,7 +16,8 @@
 - Baitguard на ПК (`security/baitguard/windows`) ходит своим ключом с `command="…/osta-ssh baitguard",restrict`. Этот ключ умеет только:
   - `bg-alert <id>` + текст → алерт с кнопками **«🗄 Карантин / 🗑 Удалить / ✅ Отпустить»**;
   - `bg-decisions` → `{id: "quarantine"|"delete"|"release"}` (ключ `bg` в `state.json`);
-  - `bg-done <id>` → ПК выполнил решение.
+  - `bg-done <id>` → ПК выполнил решение;
+  - `bg-note` + текст → обычное уведомление (обучение, «приманку вернул»).
 - Тесты: `python3 -m unittest tools/osta-bot/test_osta_bot.py`.
 - Нажимать кнопки может только ID из `~/.claude/channels/telegram/access.json`.
 

@@ -96,6 +96,9 @@ class OstaSshTest(unittest.TestCase):
         self.assertEqual(self.run_ssh(["baitguard"], "bg-done ../x").returncode, 2)
         self.assertEqual(self.run_ssh(["baitguard"], f"bg-alert {ID} extra").returncode, 2)
 
+    def test_baitguard_note_takes_no_args(self):
+        self.assertEqual(self.run_ssh(["baitguard"], "bg-note x").returncode, 2)
+
     def test_lot_mode_refuses_bg_commands(self):
         self.assertEqual(self.run_ssh([], "bg-decisions").returncode, 2)
 
