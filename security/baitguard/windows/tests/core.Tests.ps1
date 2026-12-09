@@ -76,3 +76,139 @@ Describe 'Get-AttackRoot' {
         @(Get-AttackRoot @() $rules).Count | Should -Be 0
     }
 }
+
+Describe 'Id инцидента' {
+    It 'формат pc-ГГГГММДД-ччммсс-pid и проверка' {
+        $id = New-IncidentId ([datetime]'2026-12-09T15:30:12') 4321
+        $id | Should -Be 'pc-20261209-153012-4321'
+        Test-IncidentId $id | Should -BeTrue
+        Test-IncidentId 'pc-1' | Should -BeFalse
+        Test-IncidentId '..\pc-20261209-153012-1' | Should -BeFalse
+    }
+}
+
+Describe 'Режим' {
+    BeforeEach { $f = Join-Path $TestDrive 'mode.json'; Remove-Item $f -ErrorAction SilentlyContinue }
+    It 'нет файла — защита' { Get-Mode $f (Get-Date) | Should -Be 'enforce' }
+    It 'обучение до срока, потом защита' {
+        Set-Mode $f 'learn' 14 ([datetime]'2026-12-09T12:00:00')
+        Get-Mode $f ([datetime]'2026-12-22T12:00:00') | Should -Be 'learn'
+        Get-Mode $f ([datetime]'2026-12-23T12:00:01') | Should -Be 'enforce'
+    }
+    It 'enforce записывается' {
+        Set-Mode $f 'enforce' 0 (Get-Date)
+        Get-Mode $f (Get-Date) | Should -Be 'enforce'
+    }
+    It 'битый файл — защита' {
+        Set-Content $f 'не json'
+        Get-Mode $f (Get-Date) | Should -Be 'enforce'
+    }
+}
+
+Describe 'ConvertFrom-Decisions' {
+    It 'берёт только правильные id и действия' {
+        $d = @(ConvertFrom-Decisions '{"pc-20261209-153012-1":"delete","bad":"delete","pc-20261209-153012-2":"format"}')
+        $d.Count | Should -Be 1
+        $d[0].Id | Should -Be 'pc-20261209-153012-1'
+        $d[0].Action | Should -Be 'delete'
+    }
+    It 'мусор — пусто' {
+        @(ConvertFrom-Decisions 'not json').Count | Should -Be 0
+        @(ConvertFrom-Decisions '').Count | Should -Be 0
+        @(ConvertFrom-Decisions '{}').Count | Should -Be 0
+    }
+}
+
+Describe 'Очередь сообщений' {
+    BeforeEach { $dir = Join-Path $TestDrive ('o' + [guid]::NewGuid()) }
+    It 'сервер недоступен — сообщение остаётся' {
+        Add-Outbox $dir 'pc-20261209-153012-1' 'текст'
+        Send-Outbox $dir { param($id, $text) throw 'нет сети' } | Should -Be 0
+        Send-Outbox $dir { param($id, $text) $false } | Should -Be 0
+        @(Get-ChildItem $dir).Count | Should -Be 1
+    }
+    It 'отправилось — файл убран, текст и id переданы' {
+        Add-Outbox $dir 'pc-20261209-153012-1' 'вор пойман'
+        $script:got = $null
+        Send-Outbox $dir { param($id, $text) $script:got = "$id|$text"; $true } | Should -Be 1
+        $script:got | Should -Be 'pc-20261209-153012-1|вор пойман'
+        @(Get-ChildItem $dir).Count | Should -Be 0
+    }
+    It 'повтор того же id не дублирует' {
+        Add-Outbox $dir 'pc-20261209-153012-1' 'a'
+        Add-Outbox $dir 'pc-20261209-153012-1' 'b'
+        @(Get-ChildItem $dir).Count | Should -Be 1
+    }
+}
+
+Describe 'Приманки' {
+    BeforeAll {
+        $sep = [IO.Path]::DirectorySeparatorChar
+        $envmap = @{ APPDATA = (Join-Path $TestDrive 'Roaming'); USERPROFILE = (Join-Path $TestDrive 'home');
+            OneDrive = (Join-Path $TestDrive 'home' 'OneDrive') }
+    }
+    It 'раскрывает %APPDATA%' {
+        Expand-BaitPath '%APPDATA%\x\y' $envmap | Should -Be ($envmap.APPDATA + '\x\y')
+    }
+    It 'неизвестная переменная — $null (приманку не класть)' {
+        Expand-BaitPath '%NOPE%\x' $envmap | Should -BeNullOrEmpty
+    }
+    It 'папка настоящей программы есть — пропустить' {
+        New-Item -ItemType Directory (Join-Path $TestDrive 'Roaming' 'Exodus') -Force | Out-Null
+        Test-BaitPlaceable @{ path = "%APPDATA%${sep}Exodus${sep}exodus.wallet${sep}seed.seco"; kind = 'exodus'; skip_if = "%APPDATA%${sep}Exodus" } $envmap | Should -BeFalse
+    }
+    It 'путь в OneDrive — пропустить' {
+        Test-BaitPlaceable @{ path = "%OneDrive%${sep}Desktop${sep}passwords.txt"; kind = 'passwords' } $envmap | Should -BeFalse
+        Test-BaitPlaceable @{ path = "%USERPROFILE%${sep}OneDrive${sep}Documents${sep}passwords.txt"; kind = 'passwords' } $envmap | Should -BeFalse
+    }
+    It 'свободное место — класть' {
+        Test-BaitPlaceable @{ path = "%USERPROFILE%${sep}.ssh${sep}id_ed25519_backup"; kind = 'ssh'; skip_if = "%APPDATA%${sep}NoSuchApp" } $envmap | Should -BeTrue
+    }
+    It 'у каждой приманки из baits.json есть содержимое' {
+        $baits = Get-Content (Join-Path $PSScriptRoot '..' 'baits.json') -Raw | ConvertFrom-Json
+        @($baits).Count | Should -BeGreaterOrEqual 9
+        foreach ($b in $baits) { Get-BaitContent $b.kind | Should -Not -BeNullOrEmpty }
+    }
+}
+
+Describe 'Format-Alert' {
+    BeforeAll {
+        $inc = @{ Id = 'pc-20261209-153012-4321'; Name = 'stealer.exe'; Path = 'C:\t\stealer.exe'; Signer = $null;
+            Bait = 'C:\Users\u\.ssh\id_ed25519_backup'; Parents = @('cmd.exe', 'explorer.exe'); Frozen = 2 }
+    }
+    It 'защита: имя, приманка, id, заморожено' {
+        $t = Format-Alert $inc 'enforce'
+        $t | Should -Match 'stealer.exe'
+        $t | Should -Match 'id_ed25519_backup'
+        $t | Should -Match 'pc-20261209-153012-4321'
+        $t | Should -Match 'Заморожено: 2'
+        $t | Should -Match 'без подписи'
+    }
+    It 'обучение: «попался бы»' {
+        (Format-Alert $inc 'learn') | Should -Match 'обучение.*попался бы stealer.exe'
+    }
+}
+
+Describe 'Частота сообщений в обучении' {
+    It 'не чаще раза в час на программу' {
+        $st = @{}
+        $t0 = [datetime]'2026-12-09T10:00:00'
+        Test-LearnReportDue $st 'C:\a.exe' $t0 | Should -BeTrue
+        Test-LearnReportDue $st 'C:\a.exe' $t0.AddMinutes(30) | Should -BeFalse
+        Test-LearnReportDue $st 'C:\b.exe' $t0.AddMinutes(30) | Should -BeTrue
+        Test-LearnReportDue $st 'C:\a.exe' $t0.AddMinutes(61) | Should -BeTrue
+    }
+}
+
+Describe 'Совместимость с PowerShell 5.1' {
+    It 'в коде для ПК нет синтаксиса PowerShell 7' {
+        foreach ($f in Get-ChildItem (Join-Path $PSScriptRoot '..') -Filter *.ps1) {
+            $src = (Get-Content $f.FullName | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+            $src | Should -Not -Match '-AsHashtable' -Because $f.Name
+            $src | Should -Not -Match '\s\?\?\s' -Because $f.Name
+            $src | Should -Not -Match '\?\.\w' -Because $f.Name
+            $src | Should -Not -Match '\)\s\?\s.+\s:\s' -Because $f.Name
+            $src | Should -Not -Match '-Parallel' -Because $f.Name
+        }
+    }
+}

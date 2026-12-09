@@ -1,0 +1,13 @@
+[
+  { "path": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23\\Login Data", "kind": "chrome-login", "skip_if": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23" },
+  { "path": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23\\Network\\Cookies", "kind": "cookies", "skip_if": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23" },
+  { "path": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23\\Local Extension Settings\\nkbihfbeogaeaoehlefnkodbefgpgknn\\000003.log", "kind": "metamask", "skip_if": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile 23" },
+  { "path": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile 23\\Login Data", "kind": "chrome-login", "skip_if": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile 23" },
+  { "path": "%APPDATA%\\discordptb\\Local Storage\\leveldb\\000005.ldb", "kind": "discord", "skip_if": "%APPDATA%\\discordptb" },
+  { "path": "%APPDATA%\\Exodus\\exodus.wallet\\seed.seco", "kind": "exodus", "skip_if": "%APPDATA%\\Exodus" },
+  { "path": "%APPDATA%\\Electrum\\wallets\\default_wallet", "kind": "electrum", "skip_if": "%APPDATA%\\Electrum" },
+  { "path": "%APPDATA%\\FileZilla\\sitemanager.xml", "kind": "filezilla", "skip_if": "%APPDATA%\\FileZilla" },
+  { "path": "%USERPROFILE%\\.ssh\\id_ed25519_backup", "kind": "ssh", "skip_if": "%USERPROFILE%\\.ssh\\id_ed25519_backup" },
+  { "path": "%DESKTOP%\\passwords.txt", "kind": "passwords", "skip_if": "%DESKTOP%\\passwords.txt" },
+  { "path": "%DOCUMENTS%\\passwords.txt", "kind": "passwords", "skip_if": "%DOCUMENTS%\\passwords.txt" }
+]
