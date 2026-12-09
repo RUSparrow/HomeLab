@@ -1,0 +1,27 @@
+{
+  "_comment": "Белый список Baitguard на ПК. signers — точное имя издателя (CN подписи Authenticode), paths — шаблоны -like без учёта регистра. Хосты скриптов (powershell, cmd, python, node ...) по подписи не разрешаются никогда — только по точному пути.",
+  "signers": [
+    "Microsoft Windows",
+    "Microsoft Windows Publisher",
+    "Microsoft Corporation",
+    "Google LLC",
+    "Valve Corp.",
+    "Discord Inc.",
+    "Mozilla Corporation",
+    "NVIDIA Corporation",
+    "Advanced Micro Devices, Inc.",
+    "Anthropic, PBC",
+    "Epic Games Inc.",
+    "Riot Games, Inc.",
+    "Electronic Arts, Inc.",
+    "Telegram FZ-LLC"
+  ],
+  "paths": [
+    "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*",
+    "C:\\Program Files\\Windows Defender\\*",
+    "C:\\Windows\\explorer.exe",
+    "C:\\Windows\\System32\\SearchProtocolHost.exe",
+    "C:\\Windows\\System32\\SearchIndexer.exe",
+    "*\\Microsoft\\OneDrive\\*"
+  ]
+}
