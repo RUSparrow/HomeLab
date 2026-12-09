@@ -156,9 +156,11 @@ function Get-Signer([string]$path) {
 function Get-ProcInfo([int]$procId) {
     $w = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
     if (-not $w) { return $null }
-    return @{ Pid = [int]$w.ProcessId; ParentPid = [int]$w.ParentProcessId; Name = [string]$w.Name
+    $orig = $null
+    try { if ($w.ExecutablePath) { $orig = (Get-Item -LiteralPath $w.ExecutablePath).VersionInfo.OriginalFilename } } catch { }
+    return @{ Pid = [int]$w.ProcessId; ParentPid = [int]$w.ParentProcessId; Name = [string]$w.Name; OriginalName = $orig
         Path = [string]$w.ExecutablePath; Signer = (Get-Signer $w.ExecutablePath); CommandLine = [string]$w.CommandLine
-        Created = $w.CreationDate }
+        Created = (Get-ProcStamp $w.CreationDate) }
 }
 
 function Get-Chain($proc) {
@@ -168,7 +170,7 @@ function Get-Chain($proc) {
     for ($i = 0; $i -lt 12; $i++) {
         if ($cur.ParentPid -le 4) { break }
         $par = Get-ProcInfo $cur.ParentPid
-        if (-not $par -or ($cur.Created -and $par.Created -and $par.Created -gt $cur.Created)) { break }
+        if (-not $par -or ($cur.Created -gt 0 -and $par.Created -gt $cur.Created)) { break }
         $chain += $par
         $cur = $par
     }
@@ -184,7 +186,7 @@ function Get-Descendants([int[]]$roots) {
         $p = $queue.Dequeue()
         foreach ($c in $all) {
             if ($c.ParentProcessId -eq $p -and -not $seen.ContainsKey([int]$c.ProcessId) -and $roots -notcontains [int]$c.ProcessId) {
-                $seen[[int]$c.ProcessId] = @{ Pid = [int]$c.ProcessId; Created = $c.CreationDate; Name = [string]$c.Name }
+                $seen[[int]$c.ProcessId] = @{ Pid = [int]$c.ProcessId; Created = (Get-ProcStamp $c.CreationDate); Name = [string]$c.Name }
                 $queue.Enqueue([int]$c.ProcessId)
             }
         }
@@ -197,7 +199,11 @@ function Test-SameProcess($rec) {
     $w = Get-CimInstance Win32_Process -Filter "ProcessId=$($rec.Pid)" -ErrorAction SilentlyContinue
     if (-not $w) { return $false }
     if (-not $rec.Created) { return $true }
-    return ([datetime]$w.CreationDate) -eq ([datetime]$rec.Created)
+    return (Get-ProcStamp $w.CreationDate) -eq [long]$rec.Created
+}
+
+function Get-ProtectedDirs {
+    return @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $Data, $PSScriptRoot) | Where-Object { $_ }
 }
 
 function Test-SystemPath([string]$path) {
@@ -238,9 +244,11 @@ function Invoke-Plant {
         $path = Expand-BaitPath $b.path $envmap
         if (-not $path -or $planted.ContainsKey($path)) { continue }
         if (-not (Test-BaitPlaceable $b $envmap)) { Write-BgLog "пропуск (занято или OneDrive): $path"; continue }
-        $hash = Write-Bait $path $b.kind $sid
-        $planted[$path] = @{ kind = $b.kind; sha256 = $hash }
-        Write-BgLog "приманка: $path"
+        try {
+            $hash = Write-Bait $path $b.kind $sid
+            $planted[$path] = @{ kind = $b.kind; sha256 = $hash; skip_if = (Expand-BaitPath $b.skip_if $envmap) }
+            Write-BgLog "приманка: $path"
+        } catch { Write-BgLog "не смог положить приманку $path : $_" }
     }
     Save-Json $PlantedFile $planted
     Write-BgLog ("приманок: " + $planted.Count)
@@ -256,13 +264,24 @@ function Get-Planted {
 function Repair-Baits($planted) {
     # Приманку удалили или переписали — вернуть и сообщить.
     $sid = (Read-Json $ConfigFile).sid
+    $ours = @($planted.Keys)
     foreach ($path in @($planted.Keys)) {
         $b = $planted[$path]
+        # Программу поставили позже, и её папка теперь настоящая — приманку снять, а не воевать с программой.
+        if ($b.skip_if -and $b.skip_if -ne $path -and (Test-BaitRetired $b.skip_if $ours)) {
+            if ((Test-Path -LiteralPath $path) -and (Get-FileSha256 $path) -eq $b.sha256) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+            $planted.Remove($path)
+            Write-BgLog "приманка снята (в папке появилась настоящая программа): $path"
+            Send-Note "🪤 Baitguard (ПК): в $($b.skip_if) появилась настоящая программа — приманку $path убрал."
+            continue
+        }
         if ((Test-Path -LiteralPath $path) -and (Get-FileSha256 $path) -eq $b.sha256) { continue }
         try {
             $b.sha256 = Write-Bait $path $b.kind $sid
             Write-BgLog "приманку вернул: $path"
-            Send-Note "🪤 Baitguard (ПК): приманку удалили или изменили — вернул на место.`n$path"
+            if (Test-LearnReportDue $script:RepairSeen $path (Get-Date)) {
+                Send-Note "🪤 Baitguard (ПК): приманку удалили или изменили — вернул на место.`n$path"
+            }
         } catch { Write-BgLog "не смог вернуть $path : $_" }
     }
     Save-Json $PlantedFile $planted
@@ -272,11 +291,12 @@ function Repair-Baits($planted) {
 
 $script:Handled = @{}      # pid|время запуска → id инцидента (одно открытие — один инцидент)
 $script:LearnSeen = @{}
+$script:RepairSeen = @{}
 
 function Invoke-Catch([int]$procId, [string]$procName, [string]$bait) {
     if ($procId -eq $PID) { return }
     $proc = Get-ProcInfo $procId
-    if (-not $proc) { $proc = @{ Pid = $procId; ParentPid = 0; Name = [IO.Path]::GetFileName($procName); Path = $procName; Signer = (Get-Signer $procName); CommandLine = ''; Created = $null } }
+    if (-not $proc) { $proc = @{ Pid = $procId; ParentPid = 0; Name = [IO.Path]::GetFileName($procName); Path = $procName; Signer = (Get-Signer $procName); CommandLine = ''; Created = [long]0 } }
     $key = "$procId|$($proc.Created)"
     if ($script:Handled.ContainsKey($key)) { return }
     $rules = Get-Rules
@@ -301,6 +321,7 @@ function Invoke-Catch([int]$procId, [string]$procName, [string]$bait) {
     $file = Join-Path $dir 'incident.json'
     Save-Json $file $inc                       # запись есть, даже если дальше что-то упадёт
 
+    try {
     # 1. Заморозка: пойманный, корень атаки и все их потомки.
     $root = @(Get-AttackRoot $chain $rules)
     $targets = @($root | ForEach-Object { @{ Pid = $_.Pid; Created = $_.Created; Name = $_.Name } })
@@ -325,7 +346,7 @@ function Invoke-Catch([int]$procId, [string]$procName, [string]$bait) {
     foreach ($p in $root) {
         if (Test-ScriptHost $p) {
             $s = Get-ScriptFromCommandLine $p.CommandLine
-            if ($s -and (Test-Path -LiteralPath $s)) { $inc.Script = $s; $inc.ScriptSha256 = Get-FileSha256 $s; break }
+            if ($s -and (Test-ScriptRemovable $s (Get-ProtectedDirs)) -and (Test-Path -LiteralPath $s)) { $inc.Script = $s; $inc.ScriptSha256 = Get-FileSha256 $s; break }
         }
     }
     try {
@@ -333,13 +354,17 @@ function Invoke-Catch([int]$procId, [string]$procName, [string]$bait) {
         $inc.Connections = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $pids -contains $_.OwningProcess } |
             ForEach-Object { "$($_.OwningProcess) $($_.LocalAddress):$($_.LocalPort) → $($_.RemoteAddress):$($_.RemotePort) $($_.State)" })
     } catch { }
-    $inc.Chain = @($chain | ForEach-Object { @{ Pid = $_.Pid; Name = $_.Name; Path = $_.Path; Signer = $_.Signer; CommandLine = $_.CommandLine } })
-    $inc.Status = 'frozen'
-    Save-Json $file $inc
+    } catch { Write-BgLog "сдерживание $id не до конца: $_" }
+    finally {
+        # Что бы ни упало выше — запись, сообщение и кнопки должны быть (иначе замороженное висит молча).
+        $inc.Chain = @($chain | ForEach-Object { @{ Pid = $_.Pid; Name = $_.Name; OriginalName = $_.OriginalName; Path = $_.Path; Signer = $_.Signer; CommandLine = $_.CommandLine } })
+        $inc.Status = 'frozen'
+        try { Save-Json $file $inc } catch { Write-BgLog "запись $id : $_" }
+        Add-Outbox $Outbox $id (Format-Alert $inc 'enforce')
+    }
 
     # 4. Сообщение: в Telegram с кнопками (через очередь), окно покажет агент.
-    Add-Outbox $Outbox $id (Format-Alert $inc 'enforce')
-    Send-Pending
+    try { Send-Pending } catch { Write-BgLog "очередь: $_" }
     Write-BgLog "ПОЙМАН $($proc.Path) у приманки $bait → $id, заморожено $($inc.Frozen)"
 }
 
@@ -395,27 +420,43 @@ function Invoke-Decision([string]$incId, [string]$action) {
                 if (@($inc.FrozenProcs | ForEach-Object { $_.Pid }) -notcontains $c.Pid) { continue }
                 $files += $c.Path
             }
-            if ($inc.Script) { $files += $inc.Script }
+            if ($inc.Script -and (Test-ScriptRemovable $inc.Script (Get-ProtectedDirs))) { $files += $inc.Script }
             $files = @($files | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ })
             $inc.Autoruns = Find-Autoruns $files (Read-Json $ConfigFile).sid
             $moved = @()
+            $failed = @()
+            $q = Join-Path $QDir $incId
             if ($action -eq 'quarantine') {
-                $q = Join-Path $QDir $incId
                 New-Item -ItemType Directory -Path $q -Force | Out-Null
                 Set-SystemOnlyAcl $q
+            }
+            try {
                 $n = 0
                 foreach ($f in $files) {
                     $n++
-                    $dst = Join-Path $q ("$n-" + [IO.Path]::GetFileName($f) + '.quarantine')
-                    Move-Item -LiteralPath $f -Destination $dst -Force
-                    $moved += @{ From = $f; To = $dst }
+                    try {
+                        if ($action -eq 'quarantine') {
+                            $dst = Join-Path $q ("$n-" + [IO.Path]::GetFileName($f) + '.quarantine')
+                            Move-Item -LiteralPath $f -Destination $dst -Force
+                            $moved += @{ From = $f; To = $dst }
+                        } else {
+                            Remove-Item -LiteralPath $f -Force
+                            $moved += @{ From = $f; To = $null }
+                        }
+                    } catch { $failed += "$f — $($_.Exception.Message)" }
                 }
-                Save-Json (Join-Path $q 'files.json') $moved
-            } else {
-                foreach ($f in $files) { Remove-Item -LiteralPath $f -Force; $moved += @{ From = $f; To = $null } }
+            } finally {
+                # Перенесённое записать сразу — иначе restore не найдёт файлы.
+                if ($action -eq 'quarantine') { Save-Json (Join-Path $q 'files.json') $moved }
+                $inc.Files = $moved
+                $inc.Status = "done-$action"
+                Save-Incident $inc
             }
-            $inc.Files = $moved
-            $inc.Status = "done-$action"
+            if ($failed.Count) {
+                $msg = "🪤 Baitguard (ПК): $action для $incId — не все файлы:`n" + ($failed -join "`n")
+                Write-BgLog $msg
+                Send-Note $msg
+            }
         }
         'release' {
             foreach ($t in @($inc.FrozenProcs)) { if (Test-SameProcess $t) { [BgNative]::Resume([int]$t.Pid) | Out-Null } }
@@ -457,7 +498,9 @@ function Invoke-Tick($planted) {
     try { Repair-Baits $planted } catch { Write-BgLog "приманки: $_" }
     try { Send-Pending } catch { Write-BgLog "очередь: $_" }
     $serverOk = $false
-    try {
+    # Очередь не ушла — сервер недоступен: не ждать ещё один таймаут на решениях (служба в это время не видит событий).
+    $stuck = @(Get-ChildItem $Outbox -Filter '*.txt' -ErrorAction SilentlyContinue).Count -gt 0
+    if (-not $stuck) { try {
         $r = Invoke-Ssh 'bg-decisions' $null
         if ($r.Code -eq 0) {
             $serverOk = $true
@@ -470,7 +513,7 @@ function Invoke-Tick($planted) {
                 Invoke-Ssh "bg-done $($d.Id)" $null | Out-Null   # неизвестный или закрытый id — тоже забыть
             }
         }
-    } catch { Write-BgLog "сервер: $_" }
+    } catch { Write-BgLog "сервер: $_" } }
     # Карантин старше 30 дней — удалить.
     foreach ($q in @(Get-ChildItem $QDir -Directory -ErrorAction SilentlyContinue)) {
         if ($q.CreationTime -lt (Get-Date).AddDays(-$QuarantineDays)) { Remove-Item $q.FullName -Recurse -Force -ErrorAction SilentlyContinue }

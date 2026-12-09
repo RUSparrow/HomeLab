@@ -1,5 +1,5 @@
 {
-  "_comment": "Белый список Baitguard на ПК. signers — точное имя издателя (CN подписи Authenticode), paths — шаблоны -like без учёта регистра. Хосты скриптов (powershell, cmd, python, node ...) по подписи не разрешаются никогда — только по точному пути.",
+  "_comment": "Белый список Baitguard на ПК. signers — точное имя издателя (CN подписи Authenticode), paths — шаблоны -like без учёта регистра (только папки, куда пользователь писать не может). Подписи «Microsoft Windows*» действуют только в C:\\Windows; OneDrive разрешён подписью Microsoft Corporation. Хосты скриптов (powershell, cmd, python, node ...) по подписи не разрешаются никогда — только по точному пути.",
   "signers": [
     "Microsoft Windows",
     "Microsoft Windows Publisher",
@@ -21,7 +21,6 @@
     "C:\\Program Files\\Windows Defender\\*",
     "C:\\Windows\\explorer.exe",
     "C:\\Windows\\System32\\SearchProtocolHost.exe",
-    "C:\\Windows\\System32\\SearchIndexer.exe",
-    "*\\Microsoft\\OneDrive\\*"
+    "C:\\Windows\\System32\\SearchIndexer.exe"
   ]
 }

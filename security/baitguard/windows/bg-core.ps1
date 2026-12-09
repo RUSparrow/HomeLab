@@ -2,8 +2,15 @@
 # Только PowerShell 5.1: без ??, ?., тернарного оператора и ConvertFrom-Json -AsHashtable.
 # Процесс — hashtable @{Pid; ParentPid; Name; Path; Signer; CommandLine}; Signer — Subject подписи или $null.
 
+# Хосты скриптов и «двойного назначения» (ими пользуются воры): по подписи не разрешаются никогда.
 $script:ScriptHosts = @('powershell', 'pwsh', 'powershell_ise', 'cmd', 'wscript', 'cscript', 'mshta',
-    'rundll32', 'regsvr32', 'python', 'pythonw', 'node', 'java', 'javaw', 'bash', 'wsl')
+    'rundll32', 'regsvr32', 'python', 'pythonw', 'node', 'java', 'javaw', 'bash', 'wsl',
+    'esentutl', 'curl', 'certutil', 'msbuild', 'installutil', 'regasm', 'regsvcs', 'dotnet', 'msiexec',
+    'bitsadmin', 'forfiles', 'wmic', 'robocopy', 'xcopy', 'findstr', 'tar', 'expand', 'makecab', 'ftp', 'scp', 'sftp')
+# Подписи Windows действуют только для программ из папки Windows (иначе копия системной программы прошла бы).
+$script:SystemSigners = @('Microsoft Windows', 'Microsoft Windows Publisher')
+$script:SystemRoot = $env:SystemRoot
+if (-not $script:SystemRoot) { $script:SystemRoot = 'C:\Windows' }
 $script:StopNames = @('explorer.exe', 'services.exe', 'svchost.exe', 'wininit.exe', 'winlogon.exe',
     'steam.exe', 'claude.exe')
 
@@ -16,9 +23,13 @@ function Get-SignerName([string]$subject) {
 }
 
 function Test-ScriptHost($proc) {
-    if (-not $proc.Name) { return $false }
-    $n = [IO.Path]::GetFileNameWithoutExtension([string]$proc.Name).ToLowerInvariant()
-    return $script:ScriptHosts -contains $n
+    # По имени и по исходному имени из ресурсов exe (OriginalFilename) — переименованная копия не спрячется.
+    foreach ($name in @($proc.Name, $proc.OriginalName)) {
+        if (-not $name) { continue }
+        $n = [IO.Path]::GetFileNameWithoutExtension([string]$name).ToLowerInvariant()
+        if ($script:ScriptHosts -contains $n) { return $true }
+    }
+    return $false
 }
 
 function Test-Allowed($proc, $rules) {
@@ -30,7 +41,30 @@ function Test-Allowed($proc, $rules) {
     if (Test-ScriptHost $proc) { return $false }
     $signer = Get-SignerName $proc.Signer
     if (-not $signer) { return $false }
+    if ($script:SystemSigners -contains $signer -and -not (Test-UnderDir $path $script:SystemRoot)) { return $false }
     return @($rules.signers) -contains $signer
+}
+
+function Get-ProcStamp($created) {
+    # Время запуска процесса → тики UTC (число): переживает JSON в PowerShell 5.1 без потерь и часовых поясов.
+    if (-not $created) { return [long]0 }
+    return [long]([datetime]$created).ToUniversalTime().Ticks
+}
+
+function Test-ScriptRemovable([string]$path, [string[]]$protectedDirs) {
+    # Путь скрипта берётся из командной строки вора — системное и программы не трогаем никогда.
+    if (-not $path) { return $false }
+    foreach ($d in $protectedDirs) { if (Test-UnderDir $path $d) { return $false } }
+    return $true
+}
+
+function Test-BaitRetired([string]$skipIf, [string[]]$ourPaths) {
+    # Папка, куда положили приманку, теперь занята настоящей программой (появились чужие файлы) — снять приманку.
+    if (-not $skipIf -or -not (Test-Path -LiteralPath $skipIf -PathType Container)) { return $false }
+    foreach ($f in @(Get-ChildItem -LiteralPath $skipIf -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        if (@($ourPaths) -notcontains $f.FullName) { return $true }
+    }
+    return $false
 }
 
 function Get-AttackRoot($chain, $rules) {
@@ -108,7 +142,9 @@ function Send-Outbox([string]$dir, [scriptblock]$send) {
         $text = [IO.File]::ReadAllText($f.FullName)
         $ok = $false
         try { $ok = [bool](& $send $id $text) } catch { $ok = $false }
-        if ($ok) { Remove-Item $f.FullName -Force; $n++ }
+        if (-not $ok) { break }          # сервер недоступен — не ждать таймаут на каждом файле
+        Remove-Item $f.FullName -Force
+        $n++
     }
     return $n
 }
@@ -175,6 +211,7 @@ function Format-Alert($inc, [string]$mode) {
     $lines += "Программа: $($inc.Path)"
     $lines += "Подпись: $signer"
     if (@($inc.Parents).Count) { $lines += 'Родители: ' + (@($inc.Parents) -join ' ← ') }
+    if ($inc.Script) { $lines += "Скрипт: $($inc.Script)" }
     if ($mode -ne 'learn') { $lines += "Заморожено: $($inc.Frozen), сеть отрезана." }
     $lines += "id: $($inc.Id)"
     return ($lines -join "`n")

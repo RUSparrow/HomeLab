@@ -224,3 +224,75 @@ Describe 'Get-ScriptFromCommandLine' {
         Get-ScriptFromCommandLine '' | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Ревью: обход белого списка' {
+    It 'C2: переименованная копия powershell (подпись Microsoft Windows) из Temp — хост скрипта, не разрешена' {
+        $p = @{ Name = 'bg-thief.exe'; OriginalName = 'PowerShell.EXE'; Path = 'C:\Users\u\AppData\Local\Temp\bg-thief.exe'; Signer = $msWin }
+        Test-ScriptHost $p | Should -BeTrue
+        Test-Allowed $p $rules | Should -BeFalse
+    }
+    It 'C2: подпись «Microsoft Windows» действует только в папке Windows' {
+        Test-Allowed (P 'x.exe' 'C:\Users\u\Downloads\x.exe' $msWin) $rules | Should -BeFalse
+        Test-Allowed (P 'notepad.exe' 'C:\Windows\System32\notepad.exe' $msWin) $rules | Should -BeTrue
+    }
+    It 'I1: чужая программа в папке OneDrive пользователя не разрешена' {
+        Test-Allowed (P 'upd.exe' 'C:\Users\u\AppData\Local\Microsoft\OneDrive\upd.exe' $null) $rules | Should -BeFalse
+    }
+    It 'I2: esentutl, curl, certutil, dotnet — как хосты скриптов' {
+        foreach ($n in 'esentutl.exe', 'curl.exe', 'certutil.exe', 'dotnet.exe', 'msbuild.exe') {
+            Test-Allowed (P $n "C:\Windows\System32\$n" $msWin) $rules | Should -BeFalse -Because $n
+        }
+    }
+}
+
+Describe 'Ревью: метка запуска процесса' {
+    It 'C1: переживает JSON и не зависит от часового пояса' {
+        $t = [datetime]::new(2026, 12, 9, 15, 30, 12, [DateTimeKind]::Local).AddTicks(1234567)
+        $s = Get-ProcStamp $t
+        $back = (@{ Created = $s } | ConvertTo-Json | ConvertFrom-Json).Created
+        [long]$back | Should -Be $s
+        Get-ProcStamp $t.ToUniversalTime() | Should -Be $s
+        Get-ProcStamp $null | Should -Be 0
+    }
+}
+
+Describe 'Ревью: очередь не тормозит без сервера' {
+    It 'I6: после первой неудачи остальное не пробуем' {
+        $dir = Join-Path $TestDrive 'ob6'
+        Add-Outbox $dir 'pc-20261209-153012-1' 'a'
+        Add-Outbox $dir 'pc-20261209-153012-2' 'b'
+        $script:tries = 0
+        Send-Outbox $dir { param($i, $t) $script:tries++; $false } | Should -Be 0
+        $script:tries | Should -Be 1
+    }
+}
+
+Describe 'Ревью: приманка в папке программы, установленной позже' {
+    It 'I7: в папке появились чужие файлы — приманку снять' {
+        $d = Join-Path $TestDrive 'FileZilla'
+        New-Item -ItemType Directory $d -Force | Out-Null
+        $bait = Join-Path $d 'sitemanager.xml'
+        Set-Content $bait 'x'
+        Test-BaitRetired $d @($bait) | Should -BeFalse
+        Set-Content (Join-Path $d 'filezilla.xml') 'real'
+        Test-BaitRetired $d @($bait) | Should -BeTrue
+    }
+    It 'I7: skip_if — сам файл приманки или папки нет — не снимать' {
+        Test-BaitRetired (Join-Path $TestDrive 'nope') @() | Should -BeFalse
+        $f = Join-Path $TestDrive 'id_backup'; Set-Content $f 'k'
+        Test-BaitRetired $f @($f) | Should -BeFalse
+    }
+}
+
+Describe 'Ревью: скрипт из командной строки вора' {
+    It 'I8: системные и программные папки не трогаем' {
+        $prot = @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)', 'C:\ProgramData\Baitguard')
+        Test-ScriptRemovable 'C:\Program Files\Baitguard\baitguard.ps1' $prot | Should -BeFalse
+        Test-ScriptRemovable 'C:\Windows\System32\x.vbs' $prot | Should -BeFalse
+        Test-ScriptRemovable 'C:\Users\u\AppData\Local\Temp\steal.ps1' $prot | Should -BeTrue
+    }
+    It 'I8: скрипт виден в сообщении' {
+        $inc = @{ Id = 'pc-20261209-153012-1'; Name = 'python.exe'; Path = 'C:\py\python.exe'; Bait = 'b'; Parents = @(); Frozen = 1; Script = 'C:\t\steal.py' }
+        Format-Alert $inc 'enforce' | Should -Match 'Скрипт: C:\\t\\steal.py'
+    }
+}
