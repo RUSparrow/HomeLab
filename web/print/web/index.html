@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/css/style.css?v=1">
+  <link rel="stylesheet" href="/css/style.css?v=3">
 </head>
 <body>
   <header class="header">
@@ -19,6 +19,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5v-6h14v6h-2"/><path class="hl" d="M8 14h8v6H8z"/></svg>
         <span>Печать</span>
       </a>
+      <details class="get-app">
+        <summary>Скачать приложение</summary>
+        <div class="get-app-menu">
+          <a href="download/HomeLab-Print-Setup-1.0.0.exe" download>Windows — установщик</a>
+          <a href="download/HomeLab-Print-1.0.0-win-x64.zip" download>Windows — без установки (zip)</a>
+          <a href="download/HomeLab-Print-1.0.0-mac-arm64.zip" download>macOS — Apple M1 и новее</a>
+          <a href="download/HomeLab-Print-1.0.0-mac-x64.zip" download>macOS — Intel</a>
+          <a href="download/HomeLab-Print-1.0.0-linux-x86_64.AppImage" download>Linux — AppImage</a>
+          <a href="download/HomeLab-Print-1.0.0-linux-amd64.deb" download>Linux — .deb (Ubuntu, Debian)</a>
+        </div>
+      </details>
       <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8091" href="/" aria-current="page">Печать</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
     </div>
   </header>
@@ -97,6 +108,7 @@
 
       <div class="actions">
         <button type="button" class="btn btn--primary" id="printBrowser" disabled>Печать…</button>
+        <select id="printerSel" aria-label="Принтер" hidden></select>
         <button type="button" class="btn" id="printServer" disabled hidden></button>
         <button type="button" class="btn" id="download" disabled>Скачать PDF</button>
       </div>
@@ -112,6 +124,8 @@
   </main>
 
   <iframe id="printFrame" title="Печать" hidden></iframe>
-  <script type="module" src="/js/app.js?v=1"></script>
+  <div id="printArea" aria-hidden="true"></div>
+  <style id="printPages"></style>
+  <script type="module" src="/js/app.js?v=2"></script>
 </body>
 </html>

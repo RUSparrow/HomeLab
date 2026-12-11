@@ -50,6 +50,9 @@ web/cargo/shared/OrbitControls.js
 web/cargo/shared/RoundedBoxGeometry.js
 web/graph/vendor/
 web/print/web/vendor/
+web/print/web/download/
+web/print/desktop/node_modules/
+web/print/desktop/dist/
 
 # Данные игровых серверов (на случай других игр рядом с minecraft)
 games/*/data/

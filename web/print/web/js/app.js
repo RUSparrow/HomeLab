@@ -8,6 +8,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
 const PAPER = { A4: [210, 297], A5: [148, 210], A3: [297, 420], Letter: [215.9, 279.4] };
 const PT = 25.4 / 72;                       // мм в одном пункте PDF
 const $ = (id) => document.getElementById(id);
+const D = window.desktop;                    // есть только в приложении HomeLab Print (Electron)
+if (D) document.documentElement.classList.add("desktop");
 
 // Ссылки меню HomeLab: тот же хост, свой порт
 document.querySelectorAll(".lab-nav [data-port]:not([aria-current])").forEach((a) => {
@@ -143,12 +145,15 @@ async function open(file) {
     let data = new Uint8Array(await file.arrayBuffer());
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
       status("Перевожу документ в PDF…");
-      const r = await fetch("/api/convert", {
-        method: "POST", body: data,
-        headers: { "X-Print-Action": "1", "X-Filename": encodeURIComponent(file.name) },
-      });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `ошибка ${r.status}`);
-      data = new Uint8Array(await r.arrayBuffer());
+      if (D) data = new Uint8Array(await D.convert(file.name, data));
+      else {
+        const r = await fetch("/api/convert", {
+          method: "POST", body: data,
+          headers: { "X-Print-Action": "1", "X-Filename": encodeURIComponent(file.name) },
+        });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `ошибка ${r.status}`);
+        data = new Uint8Array(await r.arrayBuffer());
+      }
     }
     status("Открываю…");
     bytes = data;
@@ -191,7 +196,30 @@ async function withPdf(label, fn) {
   catch (err) { status("Ошибка: " + err.message, true); }
 }
 
+// Приложение: листы картинками 300 dpi в #printArea, печатает само окно (системный диалог или сразу)
+async function desktopPrint(blob, silent) {
+  const area = $("printArea"), pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  const sizes = new Set(), urls = [];
+  area.replaceChildren();
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i), vp = page.getViewport({ scale: 300 / 72 });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    const url = URL.createObjectURL(await new Promise((r) => c.toBlob(r, "image/png")));
+    const w = Math.round(page.view[2] * PT), h = Math.round(page.view[3] * PT), name = `s${w}x${h}`;
+    sizes.add(`@page ${name} { size: ${w}mm ${h}mm; margin: 0 }`);
+    const sheet = document.createElement("div");
+    sheet.className = "print-sheet"; Object.assign(sheet.style, { page: name, width: w + "mm", height: h + "mm" });
+    sheet.innerHTML = `<img src="${url}" alt="">`; area.append(sheet); urls.push(url);
+  }
+  $("printPages").textContent = [...sizes].join("\n");
+  await Promise.all([...area.querySelectorAll("img")].map((im) => im.decode()));
+  try { return await D.print({ deviceName: silent ? printer.name : undefined, copies: st.copies, silent }); }
+  finally { area.replaceChildren(); urls.forEach(URL.revokeObjectURL); }
+}
+
 $("printBrowser").onclick = () => withPdf("Готовлю печать…", async (blob) => {
+  if (D) { await desktopPrint(blob, false); status("Готово."); return; }
   const url = URL.createObjectURL(blob);
   if (matchMedia("(pointer: coarse)").matches) {       // телефон: печать из встроенного просмотрщика PDF
     window.open(url, "_blank");
@@ -213,6 +241,7 @@ $("download").onclick = () => withPdf("Собираю PDF…", async (blob) => {
 });
 
 $("printServer").onclick = () => withPdf(`Отправляю на ${printer.label}…`, async (blob) => {
+  if (D) { await desktopPrint(blob, true); status(`Отправлено на ${printer.label}.`); return; }
   const q = new URLSearchParams({ printer: printer.name, copies: st.copies, media: st.paper });
   const r = await fetch("/api/print?" + q, { method: "POST", body: blob, headers: { "X-Print-Action": "1" } });
   const res = await r.json().catch(() => ({}));
@@ -257,10 +286,17 @@ let resizeTimer;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(draw, 100); });
 
 syncInputs();
-fetch("/api/printers").then((r) => r.json()).then((list) => {
-  printer = list.find((p) => p.default) || list[0];
-  if (!printer) return;
-  printer.label = printer.name.replace(/_[A-Z0-9]{10,}$/, "").replace(/_/g, " ");
-  $("printServer").textContent = `На принтер ${printer.label}`;
+(D ? D.printers() : fetch("/api/printers").then((r) => r.json())).then((list) => {
+  list.forEach((p) => (p.label = (p.label || p.name).replace(/_[A-Z0-9]{10,}$/, "").replace(/_/g, " ")));
+  const choose = (p) => { printer = p; $("printServer").textContent = `На принтер ${p.label}`; };
+  if (!list.length) return;
+  choose(list.find((p) => p.default) || list[0]);
   $("printServer").hidden = false;
+  if (list.length > 1) {
+    const sel = $("printerSel");
+    sel.innerHTML = list.map((p, i) => `<option value="${i}">${p.label.replace(/</g, "&lt;")}</option>`).join("");
+    sel.value = list.indexOf(printer); sel.hidden = false;
+    sel.onchange = () => choose(list[+sel.value]);
+  }
 }).catch(() => {});
+D?.onOpenFile((name, bytes) => open(new File([bytes], name)));

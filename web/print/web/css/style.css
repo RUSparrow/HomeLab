@@ -88,4 +88,21 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   .layout { grid-template-columns: 1fr; padding: 12px; }
   .panel { position: static; max-height: none; }
 }
+/* Приложение: без меню сайтов; печать — только готовые листы из #printArea */
+.desktop .lab-nav, .desktop .get-app { display: none; }
+.get-app { position: relative; margin-left: auto; }
+.get-app summary { list-style: none; cursor: pointer; padding: 7px 13px; border: 1px solid var(--border); border-radius: 10px; color: var(--accent); font-size: 0.86rem; font-weight: 500; white-space: nowrap; }
+.get-app summary::-webkit-details-marker { display: none; }
+.get-app summary:hover, .get-app[open] summary { background: var(--surface-2); }
+.get-app-menu { position: absolute; right: 0; top: calc(100% + 6px); display: grid; min-width: 260px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.get-app-menu a { padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 0.9rem; }
+.get-app-menu a:hover { background: var(--surface-2); }
+#printArea { display: none; }
+@media print {
+  body > *:not(#printArea) { display: none !important; }
+  html, body { background: #fff; }
+  #printArea { display: block; }
+  .print-sheet { break-after: page; overflow: hidden; }
+  .print-sheet img { display: block; width: 100%; height: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

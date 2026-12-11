@@ -64,3 +64,4 @@ web/gateway/certs/
 
 # Модели Ollama (гигабайты)
 tools/ollama/models/
+web/print/web/download/

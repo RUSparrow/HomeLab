@@ -1,0 +1,90 @@
+{
+  "name": "homelab-print",
+  "productName": "HomeLab Print",
+  "version": "1.0.0",
+  "description": "Печать PDF и Word: предпросмотр, поля, масштаб, сдвиг",
+  "author": {
+    "name": "Sparrow",
+    "email": "noreply@spalab.duckdns.org"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "lab.spalab.print",
+    "productName": "HomeLab Print",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web",
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!download/**"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "docx",
+          "doc",
+          "odt",
+          "rtf"
+        ],
+        "name": "Документ Word",
+        "role": "Viewer"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "HomeLab-Print-Setup-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "maintainer": "Sparrow <noreply@spalab.duckdns.org>"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
+    },
+    "artifactName": "HomeLab-Print-${version}-${os}-${arch}.${ext}"
+  },
+  "homepage": "https://spalab.duckdns.org/print"
+}
