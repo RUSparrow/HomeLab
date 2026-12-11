@@ -194,7 +194,7 @@ def page(title, path, body, snap, folder=None):
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <div class="lab-bar">
   <a class="lab-bar__brand" data-port="8080"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1c1d21"/><path d="M7 10h7l2 2h9v11H7z" fill="none" stroke="#fbb26a" stroke-width="2" stroke-linejoin="round"/></svg>HomeLab</a>
-  <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088" href="/" aria-current="page">Файлы</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
+  <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088" href="/" aria-current="page">Файлы</a><a data-port="8091">Печать</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
 </div>
 <header class="top">
   <div class="top__title"><h1>Файлы HomeLab</h1>{status}</div>

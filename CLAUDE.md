@@ -21,17 +21,18 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 
 ## Карта проекта (читать в начале каждой сессии)
 
-Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
+Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /print, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
 каждое изменение коммитится и пушится. Пользователь пишет по-русски и часто с телефона.
 
 | Папка | Что там | Где смотреть |
 |---|---|---|
-| `web/gateway` | nginx: все сайты на портах 8080–8088 по HTTPS (Let's Encrypt, имя в `tls.conf`, продление — `homelab-cert.timer`); Grafana через `/grafana/` | `nginx.conf`, `tls.conf` |
+| `web/gateway` | nginx: все сайты на портах 8080–8091 по HTTPS (Let's Encrypt, имя в `tls.conf`, продление — `homelab-cert.timer`); Grafana через `/grafana/` | `nginx.conf`, `tls.conf` |
 | `web/server-monitor` | панель :8080 (FastAPI + JS), спидтест, экспорт в Prometheus | `backend/app/*.py`, `frontend/js/app.js` |
 | `web/business-card` | визитка :8081 (данные в `profile.json`, не в git) | |
 | `web/pricefinder` | поисковик цен :8082, API на 172.30.0.1:8003, база PostgreSQL на хосте | `bot.py`, `stores.py`, `api/main.py` |
 | `web/graph` | 3D-граф проекта :8083 | |
 | `web/files` | файлы проекта :8088 + папка «Plex» (медиадиски, всегда первая `/mnt/media`, своя корзина на тех же дисках, 1 день): просмотр, правка (CodeMirror, подсказки + локальный ИИ), загрузка, перенос, удаление в корзину `.trash/` (30 дней); скрытое .gitignore не видно и не трогается; без пароля, защита от чужих сайтов — заголовок `X-Files-Action`; FTP :21 (пассивные 30000–30009) включается кнопкой, пароль новый при каждом включении; веб-плеер `/play/…` в стиле VLC Modern (ffmpeg: оригинал или 1080p/720p с HDR→SDR, кодирует iGPU через VAAPI, на ТВ и для 4K HDR по умолчанию 720p, строка на поток в `docker logs files-browser`; дорожки, субтитры из MKV и .srt, серии, «продолжить» в `data/watch.json`) | `server.py`, `ops.py`, `ftp.py`, `media.py`, `static/player.js` |
+| `web/print` | печать :8091 (`/print`): PDF и Word (LibreOffice → PDF в `print-api`, без интернета), предпросмотр листов, поля, масштаб, сдвиг перетаскиванием; готовый PDF собирает браузер (pdf.js + pdf-lib), печать — диалог браузера или на HP Laser через CUPS хоста | `web/js/app.js`, `api/server.py` |
 | `web/textcheck` | проверка текста :8084 (LanguageTool; эстонский — Vabamorf в `textcheck-api`) | |
 | `web/cargo` | сайты грузоперевозок :8085–8087, общий 3D-планировщик | `shared/` |
 | `monitoring/` | Prometheus :9090, Grafana :3000, Loki, Alloy, экспортёры | дашборды: `grafana/dashboards/build.py` → JSON |

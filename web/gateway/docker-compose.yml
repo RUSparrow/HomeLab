@@ -18,11 +18,13 @@ services:
       - "8088:8088"
       - "8089:8089"
       - "8090:8090"
+      - "8091:8091"
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro
       - ../business-card:/sites/business-card:ro
       - ../textcheck/web:/sites/textcheck:ro
+      - ../print/web:/sites/print:ro
       - ../cargo:/sites/cargo:ro
       - ./../graph:/sites/graph:ro
       - ../../graphify-out:/sites/graph-data:ro
@@ -37,6 +39,7 @@ services:
       - price-watcher
       - textcheck
       - aperisolve
+      - print
     restart: unless-stopped
 
 networks:
@@ -52,3 +55,6 @@ networks:
   aperisolve:
     external: true
     name: aperisolve_default
+  print:
+    external: true
+    name: print_default

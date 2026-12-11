@@ -43,6 +43,7 @@ compose_projects:
   - tools/homeassistant     # умный дом :8123, сеть host
   - web/cargo               # Tailscale Funnel: сайты грузоперевозок в интернет (сами сайты отдаёт шлюз)
   - tools/aperisolve        # стеганография :8089; сеть aperisolve_default нужна шлюзу
+  - web/print               # печать :8091; сеть print_default нужна шлюзу
   - web/gateway
 
 # Окружение для docker compose. Без аттестаций сборка повторяема: тот же код — тот же образ,

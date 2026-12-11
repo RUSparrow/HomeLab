@@ -1,0 +1,28 @@
+name: print
+
+# Печать документов: сайт :8091 (/print) отдаёт web-gateway, этот контейнер — только API.
+# Интернета у контейнера нет (сеть internal): LibreOffice открывает чужие файлы.
+# Принтер — CUPS хоста через его сокет.
+services:
+  print-api:
+    build: ./api
+    container_name: print-api
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 128
+    volumes:
+      - /run/cups/cups.sock:/run/cups/cups.sock
+    networks: [default]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  default:
+    internal: true

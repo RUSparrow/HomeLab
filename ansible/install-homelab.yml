@@ -66,6 +66,7 @@
           - python3-debian       # для deb822_repository (репозиторий Plex)
           - acl                  # Ansible нужен, чтобы выполнять задачи от пользователя postgres
           - nodejs               # Playwright — браузер, которым Claude смотрит сайты
+          - cups                 # принтеры; сайт печати :8091 шлёт задания через /run/cups/cups.sock
           - openjdk-25-jdk-headless   # Ghidra 12.2 для REA (декомпиляция)
           - npm
           - smartmontools

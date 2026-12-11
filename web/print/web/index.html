@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e0e11">
+  <meta name="description" content="Печать PDF и Word: предпросмотр, поля, масштаб, сдвиг содержимого">
+  <title>Печать</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2317181c'/%3E%3Cpath d='M7 9V4h10v5M7 17H5v-6h14v6h-2' fill='none' stroke='%23eaeaec' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M8 14h8v6H8z' fill='none' stroke='%23fbb26a' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/css/style.css?v=1">
+</head>
+<body>
+  <header class="header">
+    <div class="bar">
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5v-6h14v6h-2"/><path class="hl" d="M8 14h8v6H8z"/></svg>
+        <span>Печать</span>
+      </a>
+      <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8091" href="/" aria-current="page">Печать</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" aria-label="Настройки печати">
+      <label class="open" id="drop">
+        <input type="file" id="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,application/pdf">
+        <span class="open__title">Открыть PDF или Word</span>
+        <span class="open__hint">или перетащите файл сюда</span>
+      </label>
+      <p class="filename" id="filename" hidden></p>
+
+      <fieldset class="group">
+        <legend>Бумага</legend>
+        <div class="row">
+          <select id="paper" aria-label="Размер бумаги">
+            <option value="A4">A4 · 210×297</option>
+            <option value="A5">A5 · 148×210</option>
+            <option value="A3">A3 · 297×420</option>
+            <option value="Letter">Letter · 216×279</option>
+          </select>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Ориентация" data-name="orient">
+          <button type="button" data-value="auto">Авто</button>
+          <button type="button" data-value="portrait">Книжная</button>
+          <button type="button" data-value="landscape">Альбомная</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Размер содержимого</legend>
+        <div class="seg" role="radiogroup" aria-label="Масштаб" data-name="fit">
+          <button type="button" data-value="fit">Вписать в поля</button>
+          <button type="button" data-value="scale">Свой масштаб</button>
+        </div>
+        <div class="row" id="scaleRow">
+          <input type="range" id="scaleRange" min="25" max="200" step="1" aria-label="Масштаб, %">
+          <label class="num"><input type="number" id="scale" min="10" max="400" step="1"><span>%</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Поля, мм</legend>
+        <div class="chips" id="marginPresets">
+          <button type="button" data-m="0">Без полей</button>
+          <button type="button" data-m="5">5</button>
+          <button type="button" data-m="10">10</button>
+          <button type="button" data-m="20">20</button>
+        </div>
+        <div class="grid4">
+          <label class="num"><span>Сверху</span><input type="number" id="mt" min="0" max="100" step="0.5"></label>
+          <label class="num"><span>Снизу</span><input type="number" id="mb" min="0" max="100" step="0.5"></label>
+          <label class="num"><span>Слева</span><input type="number" id="ml" min="0" max="100" step="0.5"></label>
+          <label class="num"><span>Справа</span><input type="number" id="mr" min="0" max="100" step="0.5"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Сдвиг содержимого, мм</legend>
+        <div class="grid4">
+          <label class="num"><span>→ вправо</span><input type="number" id="dx" min="-300" max="300" step="0.5"></label>
+          <label class="num"><span>↓ вниз</span><input type="number" id="dy" min="-300" max="300" step="0.5"></label>
+        </div>
+        <p class="hint">Можно просто потянуть страницу на листе мышью или пальцем.</p>
+        <button type="button" class="link" id="resetShift">Сбросить сдвиг</button>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Что печатать</legend>
+        <div class="grid4">
+          <label class="num wide"><span>Страницы</span><input type="text" id="pages" placeholder="все · например 1-3, 5" autocomplete="off"></label>
+          <label class="num"><span>Копии</span><input type="number" id="copies" min="1" max="99" step="1"></label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" class="btn btn--primary" id="printBrowser" disabled>Печать…</button>
+        <button type="button" class="btn" id="printServer" disabled hidden></button>
+        <button type="button" class="btn" id="download" disabled>Скачать PDF</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </aside>
+
+    <section class="preview" id="preview" aria-label="Предпросмотр печати">
+      <div class="empty" id="empty">
+        <p>Здесь будет предпросмотр: каждый лист бумаги и где на нём окажется текст.</p>
+        <p class="hint">Пунктир — поля. Что выходит за край листа, не напечатается.</p>
+      </div>
+    </section>
+  </main>
+
+  <iframe id="printFrame" title="Печать" hidden></iframe>
+  <script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

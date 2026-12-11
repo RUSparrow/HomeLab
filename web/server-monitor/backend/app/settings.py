@@ -41,6 +41,7 @@ DOCKER_DESCRIPTIONS = {
     "plex": "Медиасервер Plex",
     "pricefinder-api": "API мониторинга цен",
     "pricefinder-web": "Веб-интерфейс PriceFinder",
+    "print-api": "Печать (:8091): Word → PDF (LibreOffice) и отправка на принтер",
     "prometheus": "Сбор и хранение метрик",
     "server-monitor": "Панель мониторинга сервера",
     "smartctl-exporter": "Метрики состояния дисков",

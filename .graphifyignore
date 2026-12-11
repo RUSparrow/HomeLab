@@ -49,6 +49,7 @@ tools/tv/
 web/cargo/shared/OrbitControls.js
 web/cargo/shared/RoundedBoxGeometry.js
 web/graph/vendor/
+web/print/web/vendor/
 
 # Данные игровых серверов (на случай других игр рядом с minecraft)
 games/*/data/
