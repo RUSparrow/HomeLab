@@ -273,7 +273,7 @@ def play_page(path):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2.8h4.6c.5 0 .9.3 1 .7l4.6 13.7H4.1L8.7 3.5c.1-.4.5-.7 1-.7z' fill='%23ff8800'/%3E%3Crect x='2.5' y='17.2' width='19' height='3.6' rx='1.2' fill='%23ff8800'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/player.css?v=2">
 </head><body class="pl-body" data-path="{e(path)}" data-back="{e("/browse/" + quote(folder) if folder else "/")}">
-<script src="/static/player.js?v=3"></script>
+<script src="/static/player.js?v=4"></script>
 </body></html>"""
 
 
@@ -502,7 +502,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
-            media.stream(self.wfile.write, cmd)
+            media.stream(self.wfile.write, cmd, f"{self.headers.get('X-Real-IP') or self.client_address[0]} {q.get('q')} t={num('t'):.0f} {posixpath.basename(path)}")
 
 
 # ---------- подсказки кода ----------

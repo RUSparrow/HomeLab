@@ -7,6 +7,8 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const coarse = matchMedia("(pointer: coarse)").matches;
+  // Браузеры телевизоров (Samsung Tizen, LG webOS) говорят «HEVC умею», а оригинал не показывают
+  const tv = /SMART-TV|Tizen|Web0S|webOS|HbbTV|BRAVIA/i.test(navigator.userAgent);
 
   // Иконки из VLC Modern (theme.py), 24×24, линия 1.8
   const F = 'fill="currentColor" stroke="none"';
@@ -108,12 +110,14 @@
   }
   function resolveMode() {
     if (S.forced) return S.forced;
-    if (S.q === "orig") return canOrig() ? "orig" : "1080";
+    if (S.q === "orig") return canOrig() ? "orig" : autoQ();
     if (S.q !== "auto") return S.q;
-    // Авто: оригинал, если браузер его тянет; на телефоне 4K — 1080p (меньше трафика и батареи)
+    // Авто: оригинал, если браузер его тянет; на телефоне 4K — перекодировать (меньше трафика и батареи)
     const big = (S.info.video?.width || 0) > 1920;
-    return canOrig() && !(coarse && big) ? "orig" : "1080";
+    return canOrig() && !tv && !(coarse && big) ? "orig" : autoQ();
   }
+  // 4K HDR сервер перекодирует в 1080p лишь в 1,2 раза быстрее фильма — впритык; 720p — с запасом
+  const autoQ = () => ((S.info.video?.width || 0) > 1920 && S.info.video?.hdr ? "720" : "1080");
   function describe() {
     const vi = S.info.video;
     const src = vi ? `${vi.width > 1920 ? "4K" : vi.height >= 1000 ? "1080p" : vi.height + "p"}${vi.hdr ? " HDR" : ""} ${vi.codec.toUpperCase()}` : "";
@@ -138,6 +142,12 @@
     v.src = `/stream/${enc(PATH)}?t=${t.toFixed(3)}&a=${S.a}&q=${S.mode}`;
     if (autoplay) v.play().catch(() => { spin(false); showBar(); });
     renderTime();
+    // оригинал не пошёл за 15 с (браузер принял поток, но не показывает) — перекодируем
+    if (S.mode === "orig") {
+      setTimeout(() => {
+        if (seq === loadSeq && S.mode === "orig" && S.playedSeq !== seq && !(v.paused && v.readyState >= 3)) fallback();
+      }, 15000);
+    }
   }
   function seekTo(t) {
     t = Math.max(0, Math.min(t, dur() - 1));
@@ -151,7 +161,7 @@
 
   function spin(on) { $("#spin").hidden = !on; }
   v.addEventListener("waiting", () => spin(true));
-  v.addEventListener("playing", () => { spin(false); S.retried = 0; });
+  v.addEventListener("playing", () => { spin(false); S.retried = 0; S.playedSeq = loadSeq; });
   v.addEventListener("canplay", () => spin(false));
   v.addEventListener("loadeddata", () => {
     // звук есть, а картинки нет — браузер не смог декодировать оригинал
@@ -166,8 +176,8 @@
     message(`<p>Не получается воспроизвести.</p><button type="button" class="btn" onclick="location.reload()">Ещё раз</button>`);
   });
   function fallback() {
-    S.forced = "1080";
-    osd("Браузер не тянет оригинал — перекодирую в 1080p", 3500);
+    S.forced = autoQ();
+    osd(`Браузер не тянет оригинал — перекодирую в ${S.forced}p`, 3500);
     load(S.lastPos ?? S.offset);
   }
   v.addEventListener("ended", () => {

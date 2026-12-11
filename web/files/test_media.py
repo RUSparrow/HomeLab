@@ -50,7 +50,7 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(cmd[-1], "pipe:1")
 
     def test_transcode_hdr(self):
-        cmd = media.stream_cmd("/m/f.mkv", 0, 9, "720", self.info)
+        cmd = media.stream_cmd("/m/f.mkv", 0, 9, "720", self.info, hw=False)
         self.assertNotIn("-ss", cmd)
         self.assertIn("0:a:1", cmd)                       # номер дорожки не выходит за пределы
         vf = cmd[cmd.index("-vf") + 1]
@@ -58,6 +58,12 @@ class StreamTest(unittest.TestCase):
         self.assertIn("tonemap", vf)
         self.assertEqual(cmd[cmd.index("-maxrate") + 1], "4M")
         self.assertEqual(cmd[cmd.index("-bufsize") + 1], "8M")
+
+    def test_transcode_vaapi(self):
+        cmd = media.stream_cmd("/m/f.mkv", 0, 0, "1080", self.info, hw=True)
+        self.assertLess(cmd.index("-init_hw_device"), cmd.index("-i"))
+        self.assertTrue(cmd[cmd.index("-vf") + 1].endswith("format=nv12,hwupload"))
+        self.assertEqual(cmd[cmd.index("-c:v") + 1], "h264_vaapi")
 
 
 class MiscTest(unittest.TestCase):

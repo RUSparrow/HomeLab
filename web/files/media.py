@@ -91,23 +91,45 @@ def keyframe(full, t, start=0.0):
     if t <= 0:
         return 0.0
     a = start + max(0.0, t - 20)
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
-                          "-read_intervals", f"{a:.3f}%{start + t + 0.2:.3f}", "-show_entries", "frame=pts_time",
+    # по пакетам, без декодирования: 4K HEVC иначе считается секундами
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals",
+                          f"{a:.3f}%{start + t + 0.2:.3f}", "-show_entries", "packet=pts_time,flags",
                           "-of", "csv=p=0", full], capture_output=True, timeout=30).stdout.decode()
     best = 0.0
     for line in out.split():
+        pts, _, flags = line.partition(",")
         try:
-            k = float(line.strip(",")) - start
+            k = float(pts) - start
         except ValueError:
             continue
-        if k <= t + 0.05:
+        if "K" in flags and k <= t + 0.05:
             best = max(best, k)
     return round(best, 3)
 
 
 # ---------- поток ----------
-def stream_cmd(full, t, audio, quality, info):
+VAAPI_DEVICE = "/dev/dri/renderD128"
+_vaapi = []
+
+
+def vaapi():
+    """Кодирует ли встроенная видеокарта H.264 (VAAPI). Процессору остаётся декодировать 4K и переводить HDR:
+    на i7-4770 это 1,2× реального времени вместо 1,0× с x264. Нет карты — кодирует процессор."""
+    if not _vaapi:
+        ok = os.path.exists(VAAPI_DEVICE) and subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-init_hw_device", f"vaapi=va:{VAAPI_DEVICE}", "-filter_hw_device", "va",
+             "-f", "lavfi", "-i", "testsrc=s=320x240:d=0.2", "-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi", "-f", "null", "-"],
+            capture_output=True, timeout=30).returncode == 0
+        _vaapi.append(ok)
+        print(f"Плеер: кодирование {'видеокартой (VAAPI)' if ok else 'процессором (x264)'}", flush=True)
+    return _vaapi[0]
+
+
+def stream_cmd(full, t, audio, quality, info, hw=None):
+    hw = vaapi() if hw is None and quality != "orig" else hw
     cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error"]
+    if hw:
+        cmd += ["-init_hw_device", f"vaapi=va:{VAAPI_DEVICE}", "-filter_hw_device", "va"]
     if t > 0:
         cmd += ["-ss", f"{t:.3f}"]
     cmd += ["-i", full, "-map", "0:v:0"]
@@ -122,8 +144,13 @@ def stream_cmd(full, t, audio, quality, info):
         vf = f"scale='min({width},iw)':-2,setsar=1"
         if v.get("hdr"):
             vf += "," + TONEMAP
-        cmd += ["-vf", vf + ",format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                "-maxrate", rate, "-bufsize", str(int(rate[:-1]) * 2) + "M", "-g", "48", "-profile:v", "high"]
+        buf = str(int(rate[:-1]) * 2) + "M"
+        if hw:
+            cmd += ["-vf", vf + ",format=nv12,hwupload", "-c:v", "h264_vaapi", "-b:v", rate, "-maxrate", rate,
+                    "-bufsize", buf, "-g", "48", "-profile:v", "high"]
+        else:
+            cmd += ["-vf", vf + ",format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                    "-maxrate", rate, "-bufsize", buf, "-g", "48", "-profile:v", "high"]
     cmd += ["-c:a", "aac", "-ac", "2", "-b:a", "192k", "-avoid_negative_ts", "make_zero",
             "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
     return cmd
@@ -133,9 +160,11 @@ _streams = []
 _streams_lock = threading.Lock()
 
 
-def stream(write, cmd):
-    """Отдаёт вывод ffmpeg, пока браузер читает. Закрыл вкладку или перемотал — ffmpeg гасим."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+def stream(write, cmd, label=""):
+    """Отдаёт вывод ffmpeg, пока браузер читает. Закрыл вкладку или перемотал — ffmpeg гасим.
+    В лог контейнера — строка на поток: сколько отдали и за сколько (видно, не захлебнулся ли сервер)."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    began, sent, why = time.monotonic(), 0, "конец файла"
     with _streams_lock:
         _streams.append(proc)
         while len(_streams) > MAX_STREAMS:
@@ -143,11 +172,14 @@ def stream(write, cmd):
     try:
         while chunk := proc.stdout.read1(256 * 1024):
             write(chunk)
+            sent += len(chunk)
     except (BrokenPipeError, ConnectionResetError, ValueError):
-        pass
+        why = "браузер закрыл"
     finally:
         proc.kill()
-        proc.wait()
+        err = proc.communicate()[1].decode(errors="replace").strip().splitlines()[-3:]
+        print(f"Плеер: {label} · {sent / 1e6:.0f} МБ за {time.monotonic() - began:.0f} с · {why}"
+              + (f" · ffmpeg: {' | '.join(err)}" if err and why == "конец файла" else ""), flush=True)
         with _streams_lock:
             if proc in _streams:
                 _streams.remove(proc)
