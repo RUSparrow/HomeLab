@@ -26,6 +26,7 @@ services:
       - ../business-card:/sites/business-card:ro
       - ../textcheck/web:/sites/textcheck:ro
       - ../print/web:/sites/print:ro
+      - ../../media/torrent/web:/sites/torrent:ro   # стиль и полоска сайта торрентов
       - ../cargo:/sites/cargo:ro
       - ./../graph:/sites/graph:ro
       - ../../graphify-out:/sites/graph-data:ro

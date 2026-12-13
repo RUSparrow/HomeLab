@@ -9,6 +9,9 @@
 - завис (2 дня без новых байт) — переопросить трекеры; 7 дней — сообщение.
 """
 import json
+import queue
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 import re
 import shutil
@@ -346,8 +349,9 @@ def tick(state):
             probe_first(t, files, st)
         if t["progress"] >= 1 and not st.get("done"):
             finish(t, files, st)
+    pause_tick(state, now)
     for h in list(state):
-        if h not in alive:
+        if h not in alive and not h.startswith("_"):
             del state[h]
 
 
@@ -363,9 +367,70 @@ def apply_prefs():
             time.sleep(5)
 
 
+# ---------- Пауза на время: кнопки на сайте /torrent (шлюз → 172.17.0.1:8094) ----------
+
+commands = queue.Queue()
+status = {"paused_until": None}
+
+
+def pause_tick(state, now):
+    while not commands.empty():
+        cmd, hours = commands.get()
+        p = state.get("_pause")
+        if cmd == "pause":
+            active = [t["hash"] for t in api("torrents/info")
+                      if not t["state"].startswith(("stopped", "paused"))]
+            hashes = sorted(set(active) | set(p["hashes"] if p else []))
+            if active:
+                api("torrents/stop", hashes="|".join(active))
+            state["_pause"] = {"until": now + hours * 3600, "hashes": hashes}
+        elif cmd == "resume" and p:
+            state["_pause"].update(until=now, manual=True)
+    p = state.get("_pause")
+    if p and now >= p["until"]:
+        if p["hashes"]:
+            api("torrents/start", hashes="|".join(p["hashes"]))
+        del state["_pause"]
+        if not p.get("manual"):
+            notify("▶️ Пауза кончилась: торренты снова качают")
+        p = None
+    status["paused_until"] = p["until"] if p else None
+
+
+class Control(BaseHTTPRequestHandler):
+    def _send(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._send(200, status)
+
+    def do_POST(self):
+        q = urllib.parse.urlparse(self.path)
+        hours = float((urllib.parse.parse_qs(q.query).get("hours") or ["1"])[0])
+        if q.path.endswith("/pause") and 0 < hours <= 24:
+            commands.put(("pause", hours))
+            status["paused_until"] = time.time() + hours * 3600
+        elif q.path.endswith("/resume"):
+            commands.put(("resume", 0))
+            status["paused_until"] = None
+        else:
+            return self._send(400, {"error": "pause?hours=1..24 или resume"})
+        self._send(200, status)
+
+    def log_message(self, *a):
+        pass
+
+
 def main():
     apply_prefs()
     state = load()
+    server = ThreadingHTTPServer((os.environ.get("CONTROL_ADDR", "172.17.0.1"), 8094), Control)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     while True:
         try:
             tick(state)

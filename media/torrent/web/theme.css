@@ -1,0 +1,64 @@
+/* Стиль HomeLab (палитра Amnezia: графит + янтарь) поверх VueTorrent.
+   Шлюз вставляет этот файл и bar.js в страницу (sub_filter в web/gateway/nginx.conf).
+   Vuetify берёт цвета из переменных --v-theme-* (числа R,G,B) — переопределяем их для обеих тем. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+.v-theme--light, .v-theme--dark {
+  --v-theme-background: 14,14,17 !important;
+  --v-theme-on-background: 234,234,236 !important;
+  --v-theme-surface: 23,24,28 !important;
+  --v-theme-surface-bright: 39,41,48 !important;
+  --v-theme-surface-light: 39,41,48 !important;
+  --v-theme-surface-variant: 73,75,80 !important;
+  --v-theme-on-surface: 234,234,236 !important;
+  --v-theme-on-surface-variant: 234,234,236 !important;
+  --v-theme-on-surface-light: 234,234,236 !important;
+  --v-theme-primary: 251,178,106 !important;
+  --v-theme-on-primary: 14,14,17 !important;
+  --v-theme-secondary: 237,112,10 !important;
+  --v-theme-accent: 251,178,106 !important;
+  --v-theme-error: 255,90,95 !important;
+  --v-theme-success: 78,209,106 !important;
+  --v-theme-warning: 237,112,10 !important;
+  --v-theme-info: 251,178,106 !important;
+  --v-border-color: 73,75,80 !important;
+  --v-theme-overlay-multiplier: 1 !important;
+  color-scheme: dark;
+}
+html, body, .v-application { background: #0e0e11 !important; }
+.v-application, .v-application .text-h1, .v-application .text-h2, .v-application .text-h3,
+.v-application .text-h4, .v-application .text-h5, .v-application .text-h6,
+.v-application .text-body-1, .v-application .text-body-2, .v-application .text-subtitle-1,
+.v-application .text-subtitle-2, .v-application .text-caption, .v-application .text-button {
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+.v-card, .v-sheet, .v-list, .v-navigation-drawer, .v-toolbar, .v-app-bar { background-color: #17181c !important; }
+.v-card { border: 1px solid #2c2d30; border-radius: 14px !important; }
+.v-app-bar, .v-toolbar {
+  background: rgba(14,14,17,.82) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #2c2d30;
+  box-shadow: none !important;
+}
+.v-progress-linear__determinate { background: #fbb26a !important; }
+.v-btn--variant-elevated.bg-primary, .v-btn--variant-flat.bg-primary { box-shadow: 0 2px 30px rgba(251,178,106,.25) !important; }
+
+/* ---------- Полоска HomeLab: панель, черепаха, пауза на время ---------- */
+#hl-bar {
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 3000; display: flex; gap: 4px; align-items: center; padding: 5px;
+  background: rgba(23,24,28,.9); backdrop-filter: blur(14px);
+  border: 1px solid #2c2d30; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  font: 500 13px/1 "IBM Plex Sans", system-ui, sans-serif; color: #eaeaec; white-space: nowrap;
+}
+#hl-bar a, #hl-bar button {
+  all: unset; cursor: pointer; padding: 9px 12px; border-radius: 10px; color: #878b91;
+  transition: background .15s, color .15s;
+}
+#hl-bar a:hover, #hl-bar button:hover { background: #272930; color: #eaeaec; }
+#hl-bar button:focus-visible, #hl-bar a:focus-visible { outline: 2px solid #fbb26a; outline-offset: 1px; }
+#hl-bar .on { background: rgba(251,178,106,.12); color: #fbb26a; }
+#hl-bar .sep { width: 1px; align-self: stretch; margin: 4px 2px; background: #2c2d30; }
+#hl-bar .state { padding: 0 8px; color: #fbb26a; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
+@media (max-width: 480px) { #hl-bar { font-size: 12px; } #hl-bar a, #hl-bar button { padding: 9px 8px; } }
