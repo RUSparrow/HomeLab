@@ -19,6 +19,7 @@ services:
       - "8089:8089"
       - "8090:8090"
       - "8091:8091"
+      - "8092:8092"     # торренты (qBittorrent на хосте)
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro

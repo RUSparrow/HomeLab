@@ -65,3 +65,7 @@ web/gateway/certs/
 # Модели Ollama (гигабайты)
 web/textcheck/ollama/
 web/print/web/download/
+
+# qBittorrent: настройки и состояние, пароль администратора WebUI
+media/torrent/config/
+media/torrent/.qbt-admin-password

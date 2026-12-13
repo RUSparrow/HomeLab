@@ -29,6 +29,8 @@ DOCKER_DESCRIPTIONS = {
     "clamav": "Антивирусная проверка файлов",
     "deploy-agent": "Агент развертывания",
     "duckdns": "Обновление домена DuckDNS",
+    "qbittorrent": "Торренты (:8092): qBittorrent + VueTorrent, качает прямо в медиатеку Plex",
+    "torrent-helper": "Торренты: фильм/сериал, порядок серий, проверка «пойдёт ли в Plex», зависшие → Telegram",
     "files-browser": "Файлы проекта (:8088): просмотр, правка, загрузка, FTP по кнопке (:21)",
     "ollama": "Локальный ИИ: подсказки кода в редакторе :8088",
     "fail2ban-exporter": "Метрики Fail2ban",

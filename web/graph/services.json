@@ -35,7 +35,9 @@
     { "id": "autodealfinder", "label": "AutoDealFinder", "dir": "tools/autodealfinder", "about": "Ищет выгодные авто" },
     { "id": "sscom", "label": "ss.com", "about": "Объявления о продаже авто" },
     { "id": "telegram", "label": "Telegram", "about": "Группа с находками AutoDealFinder" },
-    { "id": "duckdns", "label": "DuckDNS", "dir": "vpn/duckdns", "about": "Держит домен на текущем IP" }
+    { "id": "duckdns", "label": "DuckDNS", "dir": "vpn/duckdns", "about": "Держит домен на текущем IP" },
+    { "id": "torrent", "label": "qBittorrent", "dir": "media/torrent", "about": "Торренты :8092: качает в /mnt/media (медиатека Plex)" },
+    { "id": "torrent-helper", "label": "Помощник торрентов", "dir": "media/torrent/helper", "about": "Фильм/сериал, порядок серий, проверка для Plex, зависшие" }
   ],
   "routes": [
     { "from": "visitors", "to": "gateway", "what": "открывают сайты" },
@@ -76,6 +78,9 @@
     { "from": "loki", "to": "grafana", "what": "логи для дашбордов" },
     { "from": "sscom", "to": "autodealfinder", "what": "объявления" },
     { "from": "autodealfinder", "to": "telegram", "what": "выгодные авто" },
-    { "from": "duckdns", "to": "visitors", "what": "адрес домена" }
+    { "from": "duckdns", "to": "visitors", "what": "адрес домена" },
+    { "from": "gateway", "to": "torrent", "what": "веб-интерфейс /torrent" },
+    { "from": "torrent-helper", "to": "torrent", "what": "API: настройки, приоритеты серий" },
+    { "from": "torrent-helper", "to": "telegram", "what": "проверка для Plex, скачано, зависло" }
   ]
 }

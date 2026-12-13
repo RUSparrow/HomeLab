@@ -21,12 +21,12 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 
 ## Карта проекта (читать в начале каждой сессии)
 
-Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /print, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
+Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /print, /torrent, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
 каждое изменение коммитится и пушится. Пользователь пишет по-русски и часто с телефона.
 
 | Папка | Что там | Где смотреть |
 |---|---|---|
-| `web/gateway` | nginx: все сайты на портах 8080–8091 по HTTPS (Let's Encrypt, имя в `tls.conf`, продление — `homelab-cert.timer`); Grafana через `/grafana/` | `nginx.conf`, `tls.conf` |
+| `web/gateway` | nginx: все сайты на портах 8080–8092 по HTTPS (Let's Encrypt, имя в `tls.conf`, продление — `homelab-cert.timer`); Grafana через `/grafana/` | `nginx.conf`, `tls.conf` |
 | `web/server-monitor` | панель :8080 (FastAPI + JS), спидтест, экспорт в Prometheus | `backend/app/*.py`, `frontend/js/app.js` |
 | `web/business-card` | визитка :8081 (данные в `profile.json`, не в git) | |
 | `web/pricefinder` | поисковик цен :8082, API на 172.30.0.1:8003, база PostgreSQL на хосте | `bot.py`, `stores.py`, `api/main.py` |
@@ -41,7 +41,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `tools/syncthing` :8384 | | |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
 | `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
-| `media/` | Plex (нативный, не Docker), Samba | |
+| `media/` | Plex (нативный, не Docker), Samba; торренты :8092 (`/torrent`): qBittorrent в сети хоста + помощник (папка-приёмник `/mnt/media/Торренты`, фильм/сериал, порядок серий, ffprobe-проверка «пойдёт ли в Plex» и зависшие → Telegram; настройки — `helper/prefs.json`) | `torrent/README.md`, `torrent/helper/helper.py` |
 | `games/minecraft` | :55555, запускается вручную | |
 | `ansible/` | манифест: установка всего сервера на новый ПК | `README.md`, `group_vars/all.yml` |
 
