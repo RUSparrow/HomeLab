@@ -73,8 +73,13 @@ def scan_drops():
                 add_torrent(p)
 
 
-def notify(text):
+def log(text):
     print(text.replace("\n", " | "), flush=True)
+
+
+def notify(text):
+    """В Telegram — только проблемы (просьба пользователя); остальное — в docker logs."""
+    log(text)
     if not (TG_TOKEN and TG_CHAT):
         return
     body = urllib.parse.urlencode({"chat_id": TG_CHAT, "text": text}).encode()
@@ -287,9 +292,9 @@ def setup(t, files, st):
     if series:
         msg += f", серий: {len(videos)} — по порядку, начиная с первой"
     msg += f" → {'Serials' if series else 'Фильмы'}"
+    log(msg)
     if need > free:
-        msg += f"\n❗ Не хватит места: нужно {gb(need)}, свободно {gb(free)}"
-    notify(msg)
+        notify(f"❗ {t['name']}: не хватит места — нужно {gb(need)}, свободно {gb(free)}")
     st.update(series=series, added=time.time())
 
 
@@ -310,14 +315,15 @@ def probe_first(t, files, st):
         return
     d = describe(p, f["size"])
     msg, ok = report(f"🎬 Проверка для Plex: {os.path.basename(f['name'])}", d)
-    notify(msg + ("\nНа основном ТВ можно смотреть, пока качается." if ok else ""))
+    (log if ok else notify)(msg)          # пишем, только если на основном ТВ не пойдёт
     st.update(probed=True, head=verdict(d)[0], ok=ok)
 
 
 def finish(t, files, st):
     took = time.time() - st.get("added", time.time())
     took = f"{took / 3600:.1f} ч" if took >= 3600 else f"{took / 60:.0f} мин"
-    msg = f"✅ Скачано: {t['name']} ({gb(t['size'])} за {took})"
+    log(f"✅ Скачано: {t['name']} ({gb(t['size'])} за {took})")
+    msg = f"⚠️ {t['name']} скачан, но"
     if st.get("series"):
         odd = []
         for f in files:
@@ -325,13 +331,10 @@ def finish(t, files, st):
                 p = ffprobe(fpath(t, f))
                 if p:
                     h, _, ok, _, _ = verdict(describe(p, f["size"]))
-                    if ok != st.get("ok", True) or (not ok):
-                        odd.append(f"{os.path.basename(f['name'])}: {h}" + ("" if ok else " — на основном ТВ не пойдёт"))
+                    if not ok and st.get("ok", True):    # первая серия шла — о плохих сериях не знаешь
+                        odd.append(f"{os.path.basename(f['name'])}: {h}")
         if odd:
-            msg += "\nОтличаются от первой серии или не пойдут:\n" + "\n".join(odd[:10])
-    elif st.get("ok") is False:
-        msg += "\n⚠️ На основном ТВ не пойдёт (подробности — в сообщении о проверке)."
-    notify(msg)
+            notify(msg + " на основном ТВ не пойдут серии:\n" + "\n".join(odd[:10]))
     st["done"] = True
 
 
@@ -368,7 +371,7 @@ def tick(state):
             st["gone"] = st.get("gone", 0) + 1
             if st["gone"] >= 3:                      # 30 с подряд нет на диске — удалили через Файлы/Plex
                 api("torrents/delete", hashes=h, deleteFiles="false")
-                notify(f"🗑 {t['name']}: файлы удалены с диска — убрал и торрент")
+                log(f"🗑 {t['name']}: файлы удалены с диска — убрал и торрент")
             continue
         st["gone"] = 0
         files = api("torrents/files", hash=h)
@@ -429,7 +432,7 @@ def pause_tick(state, now):
             api("torrents/start", hashes="|".join(p["hashes"]))
         del state["_pause"]
         if not p.get("manual"):
-            notify("▶️ Пауза кончилась: торренты снова качают")
+            log("▶️ Пауза кончилась: торренты снова качают")
         p = None
     status["paused_until"] = p["until"] if p else None
 
