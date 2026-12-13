@@ -34,7 +34,7 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
 TRASH_DAYS = 30
 MEDIA_TRASH_DAYS = 1   # фильмы большие: место на медиадисках нужно быстро вернуть
-# Подсказки кода — локальная модель в Ollama (tools/ollama). Контекст короткий: процессор слабый.
+# Подсказки кода — локальная модель в Ollama (стек web/textcheck). Контекст короткий: процессор слабый.
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
 AI_MODEL = os.environ.get("AI_MODEL", "qwen2.5-coder:1.5b-base")
 AI_PREFIX, AI_SUFFIX = 1500, 500

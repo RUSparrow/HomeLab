@@ -360,7 +360,7 @@
         - name: Модель для подсказок кода (Ollama, ~1 ГБ)
           ansible.builtin.command:
             cmd: docker exec ollama ollama pull qwen2.5-coder:1.5b-base
-            creates: "{{ homelab_path }}/tools/ollama/models/models/manifests/registry.ollama.ai/library/qwen2.5-coder/1.5b-base"
+            creates: "{{ homelab_path }}/web/textcheck/ollama/models/manifests/registry.ollama.ai/library/qwen2.5-coder/1.5b-base"
 
         - name: Только подготовить (ClamAV запускает таймер, Minecraft — вручную)
           ansible.builtin.command:

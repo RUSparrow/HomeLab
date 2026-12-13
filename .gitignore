@@ -63,5 +63,5 @@ web/gateway/certs/
 .trash/
 
 # Модели Ollama (гигабайты)
-tools/ollama/models/
+web/textcheck/ollama/
 web/print/web/download/

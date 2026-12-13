@@ -2,6 +2,7 @@ name: textcheck
 
 # Проверка текста: орфография/грамматика (LanguageTool) + формы слов (pymorphy3) + эстонский (Vabamorf).
 # Веб-интерфейс отдаёт web-gateway на :8084.
+# Здесь же локальный ИИ (Ollama): подсказки кода в редакторе сайта «Файлы проекта» (:8088).
 services:
   languagetool:
     image: erikvl87/languagetool:latest
@@ -21,3 +22,24 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Модель маленькая (Qwen2.5-Coder 1.5B), работает на процессоре. Порты наружу не открыты:
+  # к Ollama ходит только files-browser по сети Server Monitor.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    volumes:
+      - ./ollama:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h        # модель держим в памяти: первая подсказка не ждёт загрузки
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+    cpus: 4                          # половина потоков i7-4770 — остальным сервисам хватит
+    mem_limit: 4g
+    networks: [server-monitor]
+    restart: unless-stopped
+
+networks:
+  server-monitor:
+    external: true
+    name: server-monitor_default

@@ -33,12 +33,11 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `web/graph` | 3D-граф проекта :8083 | |
 | `web/files` | файлы проекта :8088 + папка «Plex» (медиадиски, всегда первая `/mnt/media`, своя корзина на тех же дисках, 1 день): просмотр, правка (CodeMirror, подсказки + локальный ИИ), загрузка, перенос, удаление в корзину `.trash/` (30 дней); скрытое .gitignore не видно и не трогается; без пароля, защита от чужих сайтов — заголовок `X-Files-Action`; FTP :21 (пассивные 30000–30009) включается кнопкой, пароль новый при каждом включении; веб-плеер `/play/…` в стиле VLC Modern (ffmpeg: оригинал или 1080p/720p с HDR→SDR, кодирует iGPU через VAAPI, на ТВ и для 4K HDR по умолчанию 720p, строка на поток в `docker logs files-browser`; дорожки, субтитры из MKV и .srt, серии, «продолжить» в `data/watch.json`) | `server.py`, `ops.py`, `ftp.py`, `media.py`, `static/player.js` |
 | `web/print` | печать :8091 (`/print`): PDF и Word (LibreOffice → PDF в `print-api`, без интернета), предпросмотр листов, поля, масштаб, сдвиг перетаскиванием; готовый PDF собирает браузер (pdf.js + pdf-lib), печать — диалог браузера или на HP Laser через CUPS хоста; то же приложением для Windows/macOS/Linux (Electron, `desktop/`, сборки в `web/download/`, не в git) | `web/js/app.js`, `api/server.py`, `desktop/README.md` |
-| `web/textcheck` | проверка текста :8084 (LanguageTool; эстонский — Vabamorf в `textcheck-api`) | |
+| `web/textcheck` | проверка текста :8084 (LanguageTool; эстонский — Vabamorf в `textcheck-api`) + локальный ИИ Ollama (Qwen2.5-Coder 1.5B, 4 ядра, модели в `ollama/`): подсказки кода в редакторе :8088; порты наружу не открыты | |
 | `web/cargo` | сайты грузоперевозок :8085–8087, общий 3D-планировщик | `shared/` |
 | `monitoring/` | Prometheus :9090, Grafana :3000, Loki, Alloy, экспортёры | дашборды: `grafana/dashboards/build.py` → JSON |
 | `tools/autodealfinder` | выгодные авто с ss.com → Telegram-группа | |
 | `tools/claude-rc`, `claude-telegram`, `graphify-watch` | службы `systemd --user`: Remote Control, Telegram-бот, автообновление графа | |
-| `tools/ollama` | локальный ИИ (Qwen2.5-Coder 1.5B, 4 ядра): подсказки кода в редакторе :8088; порты наружу не открыты | |
 | `tools/syncthing` :8384 | | |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
 | `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
