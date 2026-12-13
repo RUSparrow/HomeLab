@@ -19,7 +19,6 @@ services:
     volumes:
       - ./config:/config            # настройки и состояние (не в git)
       - /mnt/media:/mnt/media       # качает прямо в медиатеку Plex
-      - ../../Торренты:/drop          # папка-приёмник в корне репозитория (видна первой на сайте «Файлы»)
     restart: unless-stopped
 
   torrent-helper:
@@ -33,6 +32,7 @@ services:
     user: "1000:984"
     volumes:
       - /mnt/media:/mnt/media
+      - ../../Торренты:/drop          # папка-приёмник: помощник сам добавляет .torrent и удаляет их
       - ./helper/data:/data          # что уже проверено и о чём уже сообщено
     restart: unless-stopped
     depends_on: [qbittorrent]

@@ -26,6 +26,7 @@ TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID", "")
 STATE_FILE = "/data/state.json"
 MEDIA = "/mnt/media"
 SERIALS = "/mnt/media/Serials"
+DROPS = ["/drop", "/mnt/media/Торренты"]        # папки-приёмники .torrent (сами следим: inotify через Docker ненадёжен)
 VIDEO_EXT = (".mkv", ".mp4", ".m4v", ".avi", ".ts", ".m2ts", ".mov", ".wmv", ".mpg", ".mpeg", ".webm")
 TAG = "auto"
 STALL_REANNOUNCE = 2 * 86400
@@ -43,6 +44,33 @@ def api(path, **data):
         return json.loads(raw)
     except ValueError:
         return raw
+
+
+def add_torrent(path):
+    """Добавить .torrent через API (multipart) и удалить файл."""
+    boundary = "----homelab" + str(int(time.time() * 1000))
+    data = open(path, "rb").read()
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"torrents\"; filename=\"x.torrent\"\r\n"
+            f"Content-Type: application/x-bittorrent\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(f"{QBT}/api/v2/torrents/add", body,
+                                 {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        answer = r.read().decode()
+    if answer.strip().startswith("Fails"):
+        notify(f"❗ Не смог добавить {os.path.basename(path)}: файл не похож на торрент (или такой уже качается). Удалил его.")
+    os.remove(path)
+
+
+def scan_drops():
+    for d in DROPS:
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(d, n)
+            if n.lower().endswith(".torrent") and time.time() - os.path.getmtime(p) > 3:   # дописан до конца
+                add_torrent(p)
 
 
 def notify(text):
@@ -326,6 +354,7 @@ def stalled(t, st, now):
 
 def tick(state):
     now = time.time()
+    scan_drops()
     torrents = api("torrents/info")
     alive = set()
     for t in torrents:
@@ -334,6 +363,14 @@ def tick(state):
         st = state.setdefault(h, {})
         if not t.get("has_metadata", True) or t["size"] <= 0:
             continue                     # магнит ещё ищет описание
+        if t["progress"] >= 1 and not t["state"].startswith(("moving", "checking")) \
+                and not os.path.exists(t["content_path"]):
+            st["gone"] = st.get("gone", 0) + 1
+            if st["gone"] >= 3:                      # 30 с подряд нет на диске — удалили через Файлы/Plex
+                api("torrents/delete", hashes=h, deleteFiles="false")
+                notify(f"🗑 {t['name']}: файлы удалены с диска — убрал и торрент")
+            continue
+        st["gone"] = 0
         files = api("torrents/files", hash=h)
         if TAG not in (t.get("tags") or "").split(", ") and "series" not in st:
             setup(t, files, st)
