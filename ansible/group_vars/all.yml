@@ -44,6 +44,7 @@ compose_projects:
   - tools/aperisolve        # стеганография :8089; сеть aperisolve_default нужна шлюзу
   - web/print               # печать :8091; сеть print_default нужна шлюзу
   - media/torrent           # торренты :8092 (qBittorrent в сети хоста + помощник)
+  - security/filecheck      # проверка файлов :8095; сеть filecheck_default нужна шлюзу
   - web/gateway
 
 # Окружение для docker compose. Без аттестаций сборка повторяема: тот же код — тот же образ,

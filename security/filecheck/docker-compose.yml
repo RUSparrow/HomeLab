@@ -1,0 +1,50 @@
+name: filecheck
+
+# FileCheck — проверка файлов на вредоносы (:8095, короткий адрес /check). Страница и API — filecheck-api,
+# анализ — filecheck-worker без сети. Общая папка ./data: карантин, отчёты, база заданий, правила YARA.
+x-common: &common
+  image: filecheck:local
+  restart: unless-stopped
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  filecheck-api:
+    <<: *common
+    build: .                     # один образ на оба контейнера
+    container_name: filecheck-api
+    command: ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    env_file:
+      - path: .env               # ключи MalwareBazaar / VirusTotal — необязательны
+        required: false
+    tmpfs: ["/tmp:size=256m"]
+    mem_limit: 512m
+    pids_limit: 64
+    volumes:
+      - ./data:/data
+      - ./web:/web:ro            # страница: правки видны без пересборки
+    networks: [default]          # интернет нужен только для хэшей и правил YARA; шлюз заходит в эту сеть
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  filecheck-worker:
+    <<: *common
+    pull_policy: never           # образ собирает filecheck-api
+    container_name: filecheck-worker
+    command: ["python3", "worker.py"]
+    network_mode: none           # распаковщики и анализаторы не могут ничего скачать или отправить
+    tmpfs: ["/tmp:size=1g,exec"] # exec: capa — самораспаковывающийся бинарник
+    mem_limit: 4g                # clamd с базами ~1,5 ГБ + YARA + capa
+    cpus: "3"
+    pids_limit: 256
+    volumes:
+      - ./data:/data
+      - ../clamav/database:/clamdb:ro   # базы ClamAV обновляет ночная проверка (freshclam)

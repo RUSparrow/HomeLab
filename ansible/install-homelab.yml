@@ -326,6 +326,7 @@
             - { path: security/clamav/reports, mode: "0775" }
             - { path: media/torrent/config }
             - { path: media/torrent/helper/data }
+            - { path: security/filecheck/data }                           # FileCheck: контейнеры пишут от uid 1000
 
         - name: Данные AutoDealFinder (контейнер пишет от пользователя nobody)
           ansible.builtin.file:

@@ -43,6 +43,8 @@ DOCKER_DESCRIPTIONS = {
     "plex": "Медиасервер Plex",
     "pricefinder-api": "API мониторинга цен",
     "pricefinder-web": "Веб-интерфейс PriceFinder",
+    "filecheck-api": "Проверка файлов (:8095): страница, очередь, поиск хэшей в MalwareBazaar/VirusTotal",
+    "filecheck-worker": "Проверка файлов: распаковка, ClamAV, YARA, capa — без сети",
     "print-api": "Печать (:8091): Word → PDF (LibreOffice) и отправка на принтер",
     "prometheus": "Сбор и хранение метрик",
     "server-monitor": "Панель мониторинга сервера",

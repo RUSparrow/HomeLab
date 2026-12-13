@@ -1,0 +1,8 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+pefile==2024.8.26
+yara-python==4.5.1
+signify==0.7.1
+oletools==0.60.2
+oscrypto @ https://github.com/wbond/oscrypto/archive/refs/heads/master.zip

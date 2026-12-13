@@ -24,6 +24,7 @@ LAST="$(ls "$BASE"/reports/scan-*.log 2>/dev/null | tail -1)"
       -o -path '/home/sparrow/HomeLab/monitoring/*/data' \
       -o -path /home/sparrow/HomeLab/tools/homeassistant/data \
       -o -path /home/sparrow/HomeLab/tools/syncthing/data/config \
+      -o -path /home/sparrow/HomeLab/security/filecheck/data \
       -o -path /home/sparrow/HomeLab/graphify-out \) -prune \
     -o -type f "${NEWER[@]}" -print
   find /home/sparrow/Downloads /mnt/media -type f "${NEWER[@]}" -print

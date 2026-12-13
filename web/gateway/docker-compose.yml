@@ -20,6 +20,7 @@ services:
       - "8090:8090"
       - "8091:8091"
       - "8092:8092"     # торренты (qBittorrent на хосте)
+      - "8095:8095"     # проверка файлов (security/filecheck)
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro
@@ -42,6 +43,7 @@ services:
       - textcheck
       - aperisolve
       - print
+      - filecheck
     restart: unless-stopped
 
 networks:
@@ -60,3 +62,6 @@ networks:
   print:
     external: true
     name: print_default
+  filecheck:
+    external: true
+    name: filecheck_default

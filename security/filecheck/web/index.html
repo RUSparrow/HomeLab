@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e0e11">
+  <meta name="description" content="Проверка файлов и установщиков на вирусы, стилеры и бэкдоры">
+  <title>Проверка файлов</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2317181c'/%3E%3Cpath d='M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z' fill='none' stroke='%23eaeaec' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M9 12l2 2 4-4' fill='none' stroke='%23fbb26a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css?v=2">
+</head>
+<body>
+  <header class="header">
+    <div class="bar">
+      <a class="logo" href="#/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path class="hl" d="M9 12l2 2 4-4"/></svg>
+        <span>Проверка файлов</span>
+      </a>
+      <nav class="lab-nav" aria-label="Сайты HomeLab"><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8091">Печать</a><a data-port="8092">Торренты</a><a data-port="8095" href="/" aria-current="page">Проверка</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="app">
+    <section id="home" hidden>
+      <form class="card upload" id="form">
+        <label class="drop" id="drop">
+          <input type="file" id="file" name="file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <span class="drop__title" id="dropTitle">Выберите файл или перетащите сюда</span>
+          <span class="drop__hint" id="dropHint">Установщик, архив, программа, документ, скрипт — до 2 ГБ</span>
+        </label>
+
+        <fieldset class="levels" id="levels">
+          <legend>Насколько глубоко проверять</legend>
+          <label class="level">
+            <input type="radio" name="level" value="fast" checked>
+            <span class="level__name">Быстрая <em>10–60 с</em></span>
+            <span class="level__text">Распаковка архивов и установщиков, ClamAV, правила YARA, подпись разработчика, подозрительные строки и адреса, хэш в базах вредоносов</span>
+          </label>
+          <label class="level">
+            <input type="radio" name="level" value="deep">
+            <span class="level__name">Глубокая <em>1–5 мин</em></span>
+            <span class="level__text">Плюс разбор кода программ (capa): что она умеет — красть пароли, снимать экран, прятаться от антивируса. Расширенный набор YARA</span>
+          </label>
+          <label class="level level--off" title="Появится на этапе 3: нужна виртуализация VT-x">
+            <input type="radio" name="level" value="sandbox" disabled>
+            <span class="level__name">Песочница <em>скоро</em></span>
+            <span class="level__text">Запуск в изолированной Windows: какие файлы трогает, куда стучится по сети, что прописывает в автозапуск</span>
+          </label>
+        </fieldset>
+
+        <div class="row">
+          <input type="text" id="password" placeholder="Пароль архива, если есть (сами пробуем «infected»)" autocomplete="off">
+          <button class="btn btn--primary" id="go" type="submit" disabled>Проверить</button>
+        </div>
+        <p class="note">Файл остаётся на этом сервере и не запускается. В интернет уходит только его хэш (SHA-256).</p>
+        <p class="status" id="status" role="status"></p>
+      </form>
+
+      <section class="card">
+        <h2>Последние проверки</h2>
+        <div id="history" class="history"><p class="muted">Пока ничего не проверяли.</p></div>
+      </section>
+    </section>
+
+    <section id="report" hidden></section>
+  </main>
+
+  <script src="/app.js?v=2"></script>
+</body>
+</html>
