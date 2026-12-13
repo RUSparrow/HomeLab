@@ -41,7 +41,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `tools/syncthing` :8384 | | |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
 | `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
-| `media/` | Plex (нативный, не Docker), Samba; торренты :8092 (`/torrent`): qBittorrent в сети хоста + помощник (папка-приёмник `/mnt/media/Торренты`, фильм/сериал, порядок серий, ffprobe-проверка «пойдёт ли в Plex» и зависшие → Telegram; настройки — `helper/prefs.json`) | `torrent/README.md`, `torrent/helper/helper.py` |
+| `media/` | Plex (нативный, не Docker), Samba; торренты :8092 (`/torrent`): qBittorrent в сети хоста + помощник (папки-приёмники `~/HomeLab/Торренты` и `/mnt/media/Торренты`, фильм/сериал, порядок серий, ffprobe-проверка «пойдёт ли в Plex» и зависшие → Telegram; настройки — `helper/prefs.json`) | `torrent/README.md`, `torrent/helper/helper.py` |
 | `games/minecraft` | :55555, запускается вручную | |
 | `ansible/` | манифест: установка всего сервера на новый ПК | `README.md`, `group_vars/all.yml` |
 

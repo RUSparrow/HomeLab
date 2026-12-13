@@ -2,7 +2,8 @@
  "save_path": "/mnt/media",
  "temp_path_enabled": false,
  "scan_dirs": {
-  "/mnt/media/Торренты": 1
+  "/mnt/media/Торренты": 1,
+  "/drop": 1
  },
  "auto_delete_mode": 1,
  "listen_port": 51413,

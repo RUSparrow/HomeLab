@@ -19,6 +19,7 @@ services:
     volumes:
       - ./config:/config            # настройки и состояние (не в git)
       - /mnt/media:/mnt/media       # качает прямо в медиатеку Plex
+      - ../../Торренты:/drop          # папка-приёмник в корне репозитория (видна первой на сайте «Файлы»)
     restart: unless-stopped
 
   torrent-helper:
