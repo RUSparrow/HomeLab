@@ -103,7 +103,7 @@ def order_episodes(t, files, st):
 
 # Телевизоры из Plex (plex.tv/devices). Plex Pass нет → перекодирует только процессор i7-4770.
 TVS = [
-    {"name": "Samsung 43\" 2019 (провод)", "uhd": True, "hdr10p": True, "mbps": 80},
+    {"name": "Samsung 43\" 2019 (провод)", "uhd": True, "hdr10p": True, "mbps": 120},  # Remux 80 Мбит/с идёт без проблем
     {"name": "Samsung 55\" 2017 (Wi-Fi)", "uhd": True, "hdr10p": True, "mbps": 45},
     {"name": "Samsung 32\" 2020 (Wi-Fi)", "uhd": False, "hdr10p": False, "mbps": 30},
 ]
