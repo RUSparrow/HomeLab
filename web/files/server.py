@@ -147,8 +147,8 @@ e = html.escape
 def human_size(n):
     if n is None:
         return "—"
-    for unit in ("Б", "КБ", "МБ", "ГБ"):
-        if n < 1024 or unit == "ГБ":
+    for unit in ("Б", "КБ", "МБ", "ГБ", "ТБ"):
+        if n < 1024 or unit == "ТБ":
             return f"{n:.0f} {unit}" if unit == "Б" else f"{n:.1f} {unit}"
         n /= 1024
 
@@ -208,6 +208,24 @@ def page(title, path, body, snap, folder=None):
 </body></html>"""
 
 
+def disks(folder):
+    """Сколько занято и свободно: медиадиски (Plex) и диск сервера (всё остальное)."""
+    parts = [("Plex", os.path.join(REPO, MEDIA))] if folder == "" or folder == MEDIA or folder.startswith(MEDIA + "/") else []
+    if not folder.startswith(MEDIA):
+        parts.append(("Сервер", REPO))
+    out = []
+    for name, path in parts:
+        try:
+            u = shutil.disk_usage(path)
+        except OSError:
+            continue
+        pct = round(u.used / u.total * 100)
+        out.append(f'<div class="disk{" disk--low" if u.free < u.total * 0.1 else ""}" title="{name}: занято {human_size(u.used)} из {human_size(u.total)}">'
+                   f'<span>{name}: свободно <b>{human_size(u.free)}</b> из {human_size(u.total)}</span>'
+                   f'<i style="--p:{pct}%"></i></div>')
+    return f'<div class="disks">{"".join(out)}</div>' if out else ""
+
+
 def dir_body(snap, folder, trash_count):
     rows = []
     for it in snap.listing(folder):
@@ -247,7 +265,7 @@ def dir_body(snap, folder, trash_count):
   <span class="bar__sel" id="sel-info"></span>{trash}
   <input type="file" id="upload-input" multiple hidden>
 </div>
-{continue_strip(snap) if folder == MEDIA else ""}<table class="list" id="list"><thead><tr>{head}<th class="more"></th></tr></thead><tbody>{"".join(rows)}</tbody></table>
+{disks(folder)}{continue_strip(snap) if folder == MEDIA else ""}<table class="list" id="list"><thead><tr>{head}<th class="more"></th></tr></thead><tbody>{"".join(rows)}</tbody></table>
 <div class="drop" id="drop" hidden><p>Отпустите, чтобы загрузить в «{e(folder or "HomeLab")}»</p></div>"""
 
 

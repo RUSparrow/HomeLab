@@ -215,3 +215,12 @@ li.CodeMirror-hint-active { background: #04395e; color: #fff; }
 .cw span { color: var(--faint); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cw i { position: absolute; left: 14px; right: 14px; bottom: 7px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
 .cw i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 2px; background: var(--accent); }
+
+/* Место на дисках: под кнопками папки */
+.disks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: -2px 0 12px; color: var(--muted); font-size: 0.82rem; }
+.disk { display: grid; gap: 5px; min-width: 220px; }
+.disk b { color: var(--text); font-weight: 600; }
+.disk i { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.disk i::before { content: ""; display: block; height: 100%; width: var(--p); background: var(--accent); border-radius: 2px; }
+.disk--low b { color: #ff9a9d; }
+.disk--low i::before { background: #ff5a5f; }
