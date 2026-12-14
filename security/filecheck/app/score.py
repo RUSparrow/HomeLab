@@ -3,7 +3,7 @@
 Находки одного вида из разных файлов складываются в одну причину (берётся самый высокий балл),
 у каждой категории свой потолок — тысяча одинаковых строк не превращается в «Опасно».
 """
-CAPS = {"clamav": 100, "clamav-pua": 40, "lookup-ioc": 80, "yara": 80, "lookup": 100, "capa": 60, "pe-api": 30, "packed": 12,
+CAPS = {"clamav": 100, "clamav-pua": 40, "lookup-ioc": 80, "lookup-low": 20, "yara": 80, "lookup": 100, "capa": 60, "pe-api": 30, "packed": 12,
         "macro": 40, "pdf": 35, "name": 30, "encrypted": 15, "bomb": 40, "lnk": 10, "script": 8, "combo": 30}
 STR_CAP, STR_TOTAL_CAP = 40, 70
 DATA_CATS = {"str-browser", "str-telegram", "str-discord", "str-wallet", "str-steam", "str-creds"}
@@ -56,7 +56,7 @@ def _lookup_reasons(report):
                             explain="Много независимых антивирусов уже знают этот файл как вредоносный.",
                             evidence=[vt.get("label") or ""], files=[_name(report, sha)]))
         elif mal >= 1:
-            out.append(dict(cat="lookup", points=20, title=f"VirusTotal: опасным считают {mal} из {total} антивирусов",
+            out.append(dict(cat="lookup-low", points=20, title=f"VirusTotal: опасным считают {mal} из {total} антивирусов",
                             explain="Срабатывают единичные антивирусы. Бывает ложной тревогой у малоизвестных программ.",
                             evidence=[vt.get("label") or ""], files=[_name(report, sha)]))
         elif sha == top and total >= 20:

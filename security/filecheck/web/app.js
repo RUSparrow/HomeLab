@@ -103,15 +103,47 @@ async function showReport(id) {
   }
   if (j.status !== "done") {
     document.title = `Проверяю… ${j.name}`;
-    const where = j.status === "queued" ? (j.queue ? `в очереди, перед вами ${j.queue}` : "сейчас начнётся") : esc(j.stage || "идёт проверка");
-    $("report").innerHTML = `<div class="card progress"><div class="spinner" aria-hidden="true"></div>
-      <div><h2 style="margin:0">${esc(j.name)}</h2><p class="muted" style="margin:2px 0 0">${where} · ${esc(LEVEL[j.level])} проверка · ${size(j.size)}</p></div></div>`;
+    $("report").innerHTML = progressCard(j);
     timer = setTimeout(() => showReport(id), 1500);
     return;
   }
   render(j, j.report);
   // Пересказ Claude пишется после отчёта (служба на хосте) — ждём его до 4 минут
   if (!j.report.ai && Date.now() / 1000 - (j.finished || 0) < 240) timer = setTimeout(() => showReport(id), 4000);
+}
+
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+const ICON = { done: "✓", run: "", todo: "○", skip: "—", timeout: "⏱" };
+
+function progressCard(j) {
+  const p = j.progress;
+  const now = Date.now() / 1000;
+  const hint = j.level === "deep" ? "Глубокая проверка обычно идёт 2–5 минут, большие установщики — до 15."
+    : "Быстрая проверка обычно занимает до минуты.";
+  const head = j.status === "queued"
+    ? `в очереди${j.queue ? `, перед вами ${j.queue}` : ", сейчас начнётся"}`
+    : `идёт ${mmss(now - (p?.started || j.created))}`;
+  const steps = (p?.steps || []).map((s) => {
+    const counted = s.state === "run" && s.total;
+    const pct = counted ? Math.round((s.done || 0) / s.total * 100) : 0;
+    return `<li class="step step--${esc(s.state)}">
+      <span class="step__icon" aria-hidden="true">${s.state === "run" ? '<span class="dot"></span>' : ICON[s.state] || ""}</span>
+      <div class="step__body">
+        <div class="step__title">${esc(s.title)}${s.seconds != null && s.state !== "run" ? ` <span class="muted">· ${s.seconds} с</span>` : ""}
+          ${s.state === "run" && s.t0 ? ` <span class="muted">· ${mmss(now - s.t0)}${s.limit ? ` из ${mmss(s.limit)} на файл` : ""}</span>` : ""}</div>
+        ${counted ? `<div class="pbar"><span style="width:${pct}%"></span></div><div class="muted step__note">${s.done || 0} из ${s.total}</div>` : ""}
+        ${s.note ? `<div class="step__note">${esc(s.note)}</div>` : ""}
+        ${s.state === "run" && s.current ? `<div class="step__note muted mono">${esc(s.current)}</div>` : ""}
+      </div></li>`;
+  }).join("");
+  return `<div class="card">
+    <div class="progress"><div class="spinner" aria-hidden="true"></div>
+      <div><h2 style="margin:0">${esc(j.name)}</h2>
+      <p class="muted" style="margin:2px 0 0">${esc(LEVEL[j.level])} проверка · ${size(j.size)} · ${head}</p></div></div>
+    ${steps ? `<ol class="steps">${steps}</ol>` : ""}
+    ${p?.notes?.length ? `<ul class="warns">${p.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    <p class="muted" style="font-size:.84rem;margin:12px 0 0">${hint} Страницу можно закрыть — отчёт останется в «Последних проверках».</p>
+  </div>`;
 }
 
 function aiCard(j, r) {
@@ -155,6 +187,7 @@ function render(j, r) {
           </div>
         </div>
       </div>
+      ${r.limits?.length ? `<ul class="warns">${r.limits.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <div class="actions">
         ${r.level === "fast" ? `<button class="btn btn--primary" data-rescan="deep" ${j.sample ? "" : "disabled"}>Проверить глубже</button>` : ""}
         <button class="btn" data-rescan="${esc(r.level)}" ${j.sample ? "" : "disabled"}>Проверить заново</button>

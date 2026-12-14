@@ -26,6 +26,10 @@ def db() -> sqlite3.Connection:
         password TEXT, status TEXT, stage TEXT, score INTEGER, verdict TEXT, error TEXT,
         created REAL, finished REAL)""")
     con.execute("CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status)")
+    cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
+    for col, kind in (("progress", "TEXT"), ("started", "REAL")):
+        if col not in cols:
+            con.execute(f"ALTER TABLE jobs ADD COLUMN {col} {kind}")
     return con
 
 
@@ -42,6 +46,59 @@ def claim(con, status_from: str, status_to: str):
         con.execute("UPDATE jobs SET status = ? WHERE id = ?", (status_to, row["id"]))
     con.execute("COMMIT")
     return row
+
+
+STEPS = [("upload", "Загрузка"), ("unpack", "Распаковка"), ("clamav", "ClamAV"),
+         ("files", "YARA, подпись, строки и адреса"), ("capa", "capa: умения программ"),
+         ("lookup", "Внешние базы: VirusTotal, MalwareBazaar, ThreatFox"), ("summary", "Итог")]
+
+
+class Progress:
+    """Ход проверки для страницы: шаги (done / run / todo / skip / timeout), счётчик, текущий файл, заметки.
+    Пишется в jobs.progress (JSON) не чаще раза в секунду, смена шага — сразу."""
+
+    def __init__(self, con, job_id, level=None):
+        self.con, self.job_id, self.last = con, job_id, 0
+        row = con.execute("SELECT progress, level FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        self.p = json.loads(row["progress"]) if row and row["progress"] else None
+        if not self.p:
+            level = level or (row["level"] if row else "fast")
+            self.p = {"steps": [{"key": k, "title": t, "state": "skip" if k == "capa" and level == "fast" else "todo"}
+                                for k, t in STEPS], "started": time.time(), "notes": []}
+            self.step("upload", "done")
+
+    def _get(self, key):
+        return next(s for s in self.p["steps"] if s["key"] == key)
+
+    def step(self, key, state, note=None, **kw):
+        s = self._get(key)
+        if state == "run" and s["state"] != "run":
+            s["t0"] = time.time()
+        if state in ("done", "timeout", "skip") and "t0" in s:
+            s["seconds"] = round(time.time() - s["t0"], 1)
+        s["state"] = state
+        if note is not None:
+            s["note"] = note
+        s.update(kw)
+        self.save(force=True)
+
+    def update(self, key, note=None, **kw):
+        s = self._get(key)
+        if note is not None:
+            s["note"] = note
+        s.update(kw)
+        self.save()
+
+    def note(self, text):
+        self.p["notes"].append(text)
+        self.save(force=True)
+
+    def save(self, force=False):
+        if force or time.time() - self.last >= 1:
+            self.last = time.time()
+            current = next((s for s in self.p["steps"] if s["state"] == "run"), None)
+            set_job(self.con, self.job_id, progress=json.dumps(self.p, ensure_ascii=False),
+                    stage=(current["title"] if current else "готово"))
 
 
 def load_report(job_id: str) -> dict | None:

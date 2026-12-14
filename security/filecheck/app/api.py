@@ -28,6 +28,8 @@ KEEP_DAYS = int(os.environ.get("FILECHECK_KEEP_DAYS", "14"))     # скольк�
 MB_KEY = os.environ.get("MALWAREBAZAAR_KEY", "").strip()
 VT_KEY = os.environ.get("VIRUSTOTAL_KEY", "").strip()
 UA = "FileCheck-HomeLab/1.0"
+LOOKUP_BUDGET = 180                 # секунд на внешние базы
+STUCK = 25 * 60                     # задание дольше этого в работе — воркер упал, помечаем ошибкой
 
 app = FastAPI(title="FileCheck", docs_url=None, redoc_url=None)
 
@@ -112,11 +114,12 @@ def jobs(limit: int = 50):
 @app.get("/api/jobs/{job_id}")
 def job(job_id: str):
     con = common.db()
-    row = con.execute("SELECT id, sha256, name, size, level, status, stage, score, verdict, error, created, finished FROM jobs WHERE id = ?",
+    row = con.execute("SELECT id, sha256, name, size, level, status, stage, score, verdict, error, created, finished, progress FROM jobs WHERE id = ?",
                       (job_id,)).fetchone()
     if not row:
         raise HTTPException(404, "нет такой проверки")
     out = dict(row)
+    out["progress"] = json.loads(row["progress"]) if row["progress"] else None
     out["queue"] = con.execute("SELECT COUNT(*) FROM jobs WHERE status = 'queued' AND created < ?", (row["created"],)).fetchone()[0]
     out["sample"] = (common.QUARANTINE / f"{job_id}.bin").exists()
     if row["status"] == "done":
@@ -209,7 +212,9 @@ def lookup_urlhaus(kind, value):
             "tags": sorted(set(tags))[:6]}
 
 
-def do_lookups(report):
+def do_lookups(report, say=lambda text: None):
+    t0 = time.time()
+    late = lambda: time.time() - t0 > LOOKUP_BUDGET   # noqa: E731 — внешние базы не дольше 3 минут
     files = report["files"]
     interesting = [n for n in files if n["parent"] is None or n["type"].startswith(("PE32", "MS-DOS", "ELF", "Mach-O"))
                    or n.get("macros") or n["name"].lower().endswith((".ps1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".lnk", ".jar", ".msi", ".apk"))]
@@ -223,7 +228,10 @@ def do_lookups(report):
         lk["circl_error"] = str(e)[:200]
     if MB_KEY:
         lk["malwarebazaar"] = {}
-        for sha in shas[:20]:
+        for k, sha in enumerate(shas[:20], 1):
+            if late():
+                break
+            say(f"MalwareBazaar: хэш {k} из {min(20, len(shas))}")
             try:
                 lk["malwarebazaar"][sha] = lookup_malwarebazaar(sha)
             except Exception as e:
@@ -233,8 +241,12 @@ def do_lookups(report):
     if VT_KEY:
         lk["virustotal"] = {}
         for i, sha in enumerate(shas[:4]):           # бесплатный ключ: 4 запроса в минуту
+            if late():
+                break
             if i:
+                say(f"VirusTotal: пауза 16 с — лимит бесплатного ключа (4 запроса в минуту), дальше хэш {i + 1} из {min(4, len(shas))}")
                 time.sleep(16)
+            say(f"VirusTotal: хэш {i + 1} из {min(4, len(shas))}")
             try:
                 lk["virustotal"][sha] = lookup_virustotal(sha)
             except Exception as e:
@@ -249,18 +261,26 @@ def do_lookups(report):
                  if not SHARED_HOSTS.search(h)][:25]
         urls = [x["value"] for x in iocs.get("urls", []) if x["value"].lower().startswith("http")][:25]
         lk["threatfox"], lk["urlhaus"] = {}, {}
-        for h in hosts:
+        for k, h in enumerate(hosts, 1):
+            if late():
+                break
+            say(f"ThreatFox: адрес {k} из {len(hosts)}")
             try:
                 if (x := lookup_threatfox(h)):
                     lk["threatfox"][h] = x
             except Exception as e:
                 lk["ioc_error"] = str(e)[:200]
-        for u in urls:
+        for k, u in enumerate(urls, 1):
+            if late():
+                break
+            say(f"URLhaus: ссылка {k} из {len(urls)}")
             try:
                 if (x := lookup_urlhaus("url", u)):
                     lk["urlhaus"][u] = x
             except Exception as e:
                 lk["ioc_error"] = str(e)[:200]
+    if late():
+        lk["late"] = "внешние базы отвечали дольше 3 минут — проверена часть хэшей и адресов"
     report["lookups"] = lk
 
 
@@ -296,6 +316,11 @@ def background():
     con = common.db()
     last_daily = 0
     while True:
+        # Сторож: воркер упал или завис — задание не крутится вечно
+        con.execute("UPDATE jobs SET status = 'error', stage = 'ошибка', finished = ?, error = ? "
+                    "WHERE status = 'running' AND started < ?",
+                    (time.time(), "Проверка не закончилась за 25 минут — анализатор завис или перезапускался. Попробуйте ещё раз.",
+                     time.time() - STUCK))
         try:
             if time.time() - last_daily > 86400:
                 last_daily = time.time()
@@ -307,11 +332,17 @@ def background():
             job = common.claim(con, "lookup", "lookup-running")
             if job:
                 report = common.load_report(job["id"])
+                prog = common.Progress(con, job["id"])
+                prog.step("lookup", "run", note="CIRCL: известные файлы")
                 try:
-                    do_lookups(report)
+                    do_lookups(report, lambda text: prog.update("lookup", note=text))
                 except Exception:
                     report["lookups"] = {"error": traceback.format_exc()[-300:]}
+                prog.step("lookup", "done", note=report["lookups"].get("late", ""))
+                if report["lookups"].get("late"):
+                    report.setdefault("limits", []).append(report["lookups"]["late"])
                 score.finalize(report)
+                prog.step("summary", "done", note=f"{report['verdict_title']}, {report['score']} из 100")
                 report["finished"] = time.time()
                 common.save_report(job["id"], report)
                 common.set_job(con, job["id"], status="done", stage="готово", score=report["score"], verdict=report["verdict"],

@@ -115,6 +115,23 @@ input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px;
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
+/* ---------- Ход проверки ---------- */
+.steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.step { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+.step--run { background: var(--surface-2); }
+.step__icon { display: grid; place-items: center; height: 22px; font-weight: 600; color: var(--muted); }
+.step--done .step__icon { color: var(--ok); }
+.step--timeout .step__icon { color: var(--warn); }
+.step--todo .step__title, .step--skip .step__title { color: var(--muted); }
+.step__title { font-weight: 500; }
+.step__note { font-size: 0.84rem; margin-top: 2px; word-break: break-all; }
+.step--timeout .step__note { color: var(--warn); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.3; transform: scale(0.7); } }
+.pbar { height: 6px; margin-top: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; max-width: 420px; }
+.pbar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
+.warns { margin: 12px 0 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: rgba(255, 154, 60, 0.1); color: var(--warn); font-size: 0.86rem; }
+
 /* ---------- Пересказ Claude ---------- */
 .ai { border-color: rgba(251, 178, 106, 0.35); }
 .ai h3 { margin: 14px 0 4px; font-size: 0.92rem; color: var(--accent); }

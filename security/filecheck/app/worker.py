@@ -9,12 +9,13 @@ import os
 import re
 import resource
 import shutil
+import signal
 import socket
 import subprocess
 import time
 import traceback
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import pefile
@@ -50,10 +51,14 @@ def run(cmd, timeout=120, limit_bytes=None, cwd=None):
     def pre():
         if limit_bytes:
             resource.setrlimit(resource.RLIMIT_FSIZE, (limit_bytes, limit_bytes))
+    # Своя группа процессов: по таймауту убиваем и детей (capa — самораспаковка, настоящий процесс — дочерний)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=pre, cwd=cwd, start_new_session=True)
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=timeout, preexec_fn=pre, cwd=cwd)
-        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
         return -1, "", f"timeout {timeout}s"
 
 
@@ -491,11 +496,12 @@ def analyze(job):
     budget = Budget()
     con = common.db()
 
-    def stage(text):
-        common.set_job(con, job_id, stage=text)
+    common.set_job(con, job_id, started=start)
+    prog = common.Progress(con, job_id, level)
+    files_deadline = JOB_DEADLINE - (6 * 60 if level != "fast" else 2 * 60)   # запас на capa и итог
 
     # 1. Дерево файлов: распаковываем рекурсивно
-    stage("распаковка")
+    prog.step("unpack", "run", note="")
     nodes = []
     queue = [(None, sample, "", 0)]                      # (родитель, путь на диске, путь в архиве, глубина)
     types = {}
@@ -508,6 +514,7 @@ def analyze(job):
         node = {"id": len(nodes), "parent": parent, "path": rel, "name": job["name"] if parent is None else Path(rel).name,
                 "depth": depth, "size": path.stat().st_size, "type": t[0][:200], "mime": t[1], "findings": [], "disk": str(path)}
         nodes.append(node)
+        prog.update("unpack", note=f"найдено файлов: {len(nodes)}", current=node["name"])
         budget.bytes -= node["size"] if parent is not None else 0
         budget.files -= 1
         is_bin = t[0].startswith(("PE32", "MS-DOS", "ELF", "Mach-O")) or "executable" in t[0]
@@ -533,8 +540,10 @@ def analyze(job):
                     break
                 queue.append((node["id"], c, str(Path(rel) / c.relative_to(outdir)) if rel else str(c.relative_to(outdir)), depth + 1))
 
+    prog.step("unpack", "done", note=f"файлов: {len(nodes)}" + (f" ({'; '.join(budget.notes)})" if budget.notes else ""), current="")
+
     # 2. Проверки каждого файла
-    stage("ClamAV")
+    prog.step("clamav", "run", note="ClamAV проверяет все файлы разом")
     clam_ver = None
     try:
         s = socket.socket(socket.AF_UNIX); s.connect(CLAMD_SOCK); s.sendall(b"zVERSION\0"); clam_ver = s.recv(200).decode().strip("\0\n"); s.close()
@@ -542,12 +551,15 @@ def analyze(job):
     except OSError:
         clam, clam_ok = {}, False
 
-    stage("YARA и строки")
+    prog.step("clamav", "done" if clam_ok else "skip", note=f"найдено: {len(clam)}" if clam_ok else "clamd недоступен")
+    prog.step("files", "run", done=0, total=len(nodes))
     rules, yara_ver = yara_rules("extended" if level != "fast" else "core")
     exe_paths = []
-    for node in nodes:
+    stopped = None
+    for i, node in enumerate(nodes):
         path = Path(node["disk"])
         node.update(hashes(path))
+        prog.update("files", done=i, current=node["path"] or node["name"])
         desc, mime = node["type"], node["mime"]
         ext = Path(node["name"]).suffix.lower()
         is_pe = desc.startswith("PE32") or (desc.startswith("MS-DOS") and "PE" in desc)
@@ -561,6 +573,14 @@ def analyze(job):
                                          explain="Сигнатура ClamAV совпала с известным образцом." if not pua else
                                          "ClamAV считает это потенциально нежелательной программой (реклама, взломщики, «оптимизаторы»).",
                                          evidence=[sig]))
+        if stopped is None and time.time() - start > files_deadline:
+            stopped = i
+            msg = f"лимит времени: подробно проверено {i} файлов из {len(nodes)}, у остальных только хэши и ClamAV"
+            budget.notes.append(msg)
+            prog.note(msg)
+        if stopped is not None:
+            node["skipped"] = True
+            continue
         if rules and node["size"] <= 256 * 1024**2:
             node["yara"] = yara_scan(rules, path)
             for y in node["yara"]:
@@ -603,6 +623,8 @@ def analyze(job):
                                          explain="Скрипт запускается двойным щелчком, как программа.", evidence=[node["name"]]))
         node["findings"] += name_findings(node["path"] or node["name"], desc, mime)
 
+    prog.step("files", "timeout" if stopped is not None else "done", done=len(nodes), current="",
+              note=f"проверено {stopped if stopped is not None else len(nodes)} из {len(nodes)}")
     for path, h in ssdeep(exe_paths[:300]).items():
         for node in nodes:
             if node["disk"] == path:
@@ -611,19 +633,37 @@ def analyze(job):
     # 3. capa — только «Глубокая»: самые подозрительные исполняемые файлы
     capa_ver = None
     if level != "fast":
-        stage("capa")
+        prog.step("capa", "run", note="выбираю программы")
         # Заглушки установщиков (то, что распаковали) одинаковы у всех — смотрим сами программы, крупные и подозрительные первыми
-        candidates = [n for n in nodes if n["type"].startswith(("PE32", "ELF")) and n["size"] <= 20 * 1024**2 and "archive" not in n]
+        candidates = [n for n in nodes if n["type"].startswith(("PE32", "ELF")) and n["size"] <= 20 * 1024**2 and "archive" not in n
+                      and "$PLUGINSDIR" not in n["path"]]   # стандартные плагины NSIS (System.dll) — не программа автора
         candidates.sort(key=lambda n: (-sum(f["points"] for f in n["findings"]), -n["size"]))
         capa_ver = run(["capa", "--version"], timeout=60)[1].strip()
         # capa однопоточный и медленный: три программы параллельно (у воркера 3 ядра), до 4 минут каждая
         left = JOB_DEADLINE - (time.time() - start)
-        stage("capa: " + ", ".join(n["name"] for n in candidates[:3]))
-        with ThreadPoolExecutor(3) as pool:
-            results = list(pool.map(lambda n: capa(Path(n["disk"]), timeout=max(30, min(240, int(left - 60)))), candidates[:3]))
-        for n, (info, f) in zip(candidates[:3], results):
-            n["capa"] = info
-            n["findings"] += f
+        limit = max(30, min(240, int(left - 60)))
+        chosen = candidates[:3]
+        if not chosen:
+            prog.step("capa", "skip", note="программ для разбора нет")
+        else:
+            prog.step("capa", "run", done=0, total=len(chosen), limit=limit, current=", ".join(n["name"] for n in chosen),
+                      note=f"разбираю {len(chosen)} программы параллельно, до {limit // 60} мин на каждую")
+            with ThreadPoolExecutor(3) as pool:
+                futures = {pool.submit(capa, Path(n["disk"]), limit): n for n in chosen}
+                left_names = [n["name"] for n in chosen]
+                for k, fut in enumerate(as_completed(futures), 1):
+                    n = futures[fut]
+                    n["capa"], f = fut.result()
+                    n["findings"] += f
+                    left_names.remove(n["name"])
+                    if n["capa"].get("error", "").startswith("не успел"):
+                        msg = f"capa не успел за {limit // 60} мин для {n['name']} — пропущено"
+                        budget.notes.append(msg)
+                        prog.note(msg)
+                    prog.update("capa", done=k, current=", ".join(left_names))
+            timeouts = sum(1 for n in chosen if n["capa"].get("error", "").startswith("не успел"))
+            prog.step("capa", "timeout" if timeouts else "done", current="",
+                      note=f"разобрано {len(chosen) - timeouts} из {len(chosen)}" + (f", не успел: {timeouts}" if timeouts else ""))
 
     # 4. Отчёт
     for n in nodes:
@@ -641,7 +681,8 @@ def analyze(job):
     score.finalize(report)        # предварительная оценка; API пересчитает с внешними базами
     common.save_report(job_id, report)
     shutil.rmtree(work, ignore_errors=True)
-    common.set_job(con, job_id, status="lookup", stage="поиск хэшей", score=report["score"], verdict=report["verdict"])
+    prog.step("lookup", "run", note="")
+    common.set_job(con, job_id, status="lookup", score=report["score"], verdict=report["verdict"])
     log(f"{job_id}: {len(nodes)} файлов, {report['score']} баллов, {report['duration']} с")
 
 

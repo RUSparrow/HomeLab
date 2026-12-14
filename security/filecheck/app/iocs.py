@@ -89,7 +89,7 @@ MARKERS = [
       r"\bqemu-ga\b", r"\bprocmon\b", r"\bwireshark\b", r"x64dbg", r"ollydbg"]),
     ("rat", 25, "Признаки удалённого управления (RAT)",
      "Строки известных средств удалённого доступа: автор сможет управлять компьютером, смотреть экран, включать камеру.",
-     [r"AsyncRAT", r"QuasarRAT", r"\bnjRAT\b", r"DCRat", r"\bRemcos\b", r"XWorm", r"VenomRAT", r"NanoCore",
+     [r"\bAsyncRAT\b", r"\bQuasarRAT\b", r"\bnjRAT\b", r"\bDCRat\b", r"\bRemcos\b", r"\bXWorm\b", r"\bVenomRAT\b", r"\bNanoCore\b",
       r"keylogger", r"GetAsyncKeyState.+SetWindowsHookEx"]),
 ]
 COMPILED = [(c, p, t, e, [re.compile(x, re.I) for x in pats]) for c, p, t, e, pats in MARKERS]
