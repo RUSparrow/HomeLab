@@ -62,7 +62,7 @@
 journalctl --user -u filecheck-explain -f     # строка на отчёт: «готово за N с» / «из кэша» / ошибка
 ```
 
-С ключом abuse.ch (`MALWAREBAZAAR_KEY`) найденные домены, IP и адреса проверяются ещё в ThreatFox и URLhaus:
+С ключом abuse.ch (`MALWAREBAZAAR_KEY`) найденные домены и IP проверяются в ThreatFox, точные адреса — в URLhaus (общие площадки вроде GitHub, Discord, Telegram пропускаются: на них лежат чужие вредоносы):
 попадание — 60 баллов и вердикт «Опасно».
 
 ## Что взяли у готовых анализаторов

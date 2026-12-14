@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -183,6 +184,13 @@ def lookup_circl(pairs):
     return out
 
 
+SHARED_HOSTS = re.compile(r"(^|\.)(github\.com|githubusercontent\.com|gitlab\.com|bitbucket\.org|discord(app)?\.com|"
+                          r"telegram\.org|t\.me|google\.com|googleusercontent\.com|dropbox(usercontent)?\.com|"
+                          r"onedrive\.live\.com|1drv\.ms|sharepoint\.com|amazonaws\.com|cloudfront\.net|azureedge\.net|"
+                          r"pastebin\.com|mediafire\.com|mega\.nz|archive\.org|sourceforge\.net|cdn\.jsdelivr\.net|"
+                          r"workers\.dev|pages\.dev|ngrok(-free)?\.(io|app)|ip-api\.com|ipinfo\.io|ipify\.org)$", re.I)
+
+
 def lookup_threatfox(ioc):
     code, d = http("https://threatfox-api.abuse.ch/api/v1/", json.dumps({"query": "search_ioc", "search_term": ioc}).encode(),
                    {"Auth-Key": MB_KEY, "Content-Type": "application/json"})
@@ -235,15 +243,16 @@ def do_lookups(report):
         lk["virustotal_off"] = "нет ключа VIRUSTOTAL_KEY в .env"
     if MB_KEY:          # тот же ключ abuse.ch: найденные адреса — в базах серверов вредоносов
         iocs = score._iocs(report)
-        hosts = [x["value"].split(":")[0] for k in ("domains", "ips") for x in iocs.get(k, [])][:25]
+        # Общие площадки (GitHub, Discord, Telegram…) есть в базах из-за чужих файлов на них — по имени не судим,
+        # только по точному адресу в URLhaus. URLhaus по хосту не спрашиваем по той же причине.
+        hosts = [h for h in (x["value"].split(":")[0] for k in ("domains", "ips") for x in iocs.get(k, []))
+                 if not SHARED_HOSTS.search(h)][:25]
         urls = [x["value"] for x in iocs.get("urls", []) if x["value"].lower().startswith("http")][:25]
         lk["threatfox"], lk["urlhaus"] = {}, {}
         for h in hosts:
             try:
                 if (x := lookup_threatfox(h)):
                     lk["threatfox"][h] = x
-                if (x := lookup_urlhaus("host", h)):
-                    lk["urlhaus"][h] = x
             except Exception as e:
                 lk["ioc_error"] = str(e)[:200]
         for u in urls:
