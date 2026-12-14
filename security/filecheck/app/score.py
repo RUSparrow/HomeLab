@@ -3,7 +3,7 @@
 Находки одного вида из разных файлов складываются в одну причину (берётся самый высокий балл),
 у каждой категории свой потолок — тысяча одинаковых строк не превращается в «Опасно».
 """
-CAPS = {"clamav": 100, "clamav-pua": 40, "yara": 80, "lookup": 100, "capa": 60, "pe-api": 30, "packed": 12,
+CAPS = {"clamav": 100, "clamav-pua": 40, "lookup-ioc": 80, "yara": 80, "lookup": 100, "capa": 60, "pe-api": 30, "packed": 12,
         "macro": 40, "pdf": 35, "name": 30, "encrypted": 15, "bomb": 40, "lnk": 10, "script": 8, "combo": 30}
 STR_CAP, STR_TOTAL_CAP = 40, 70
 DATA_CATS = {"str-browser", "str-telegram", "str-discord", "str-wallet", "str-steam", "str-creds"}
@@ -61,6 +61,13 @@ def _lookup_reasons(report):
                             evidence=[vt.get("label") or ""], files=[_name(report, sha)]))
         elif sha == top and total >= 20:
             trusted.append(f"VirusTotal знает файл: 0 из {total} антивирусов считают его опасным")
+    for kind, title in (("threatfox", "ThreatFox"), ("urlhaus", "URLhaus")):
+        for ioc, x in (lk.get(kind) or {}).items():
+            out.append(dict(cat="lookup-ioc", points=60, title=f"Адрес из файла известен в {title} как вредоносный",
+                            explain="Программа обращается к адресу, который уже числится в базе серверов вредоносов abuse.ch "
+                                    "(серверы управления, раздача заражённых файлов).",
+                            evidence=[ioc, x.get("malware") or x.get("threat") or "", ", ".join(x.get("tags") or [])],
+                            files=[]))
     circl = (lk.get("circl") or {}).get(top)
     if circl:
         trusted.append(f"Файл есть в базе известных чистых файлов CIRCL ({circl})")
@@ -101,6 +108,7 @@ def finalize(report):
     if sig.get("valid"):
         trusted.append(f"Подписан разработчиком: {sig.get('signer')}")
     hard = any(r["cat"] in ("clamav", "lookup") and r["points"] >= 90 for r in reasons) or \
+        any(r["cat"] == "lookup-ioc" for r in reasons) or \
         any(r["cat"] == "yara" and r["points"] >= 60 for r in reasons)
     if trusted and not hard:
         total -= 20

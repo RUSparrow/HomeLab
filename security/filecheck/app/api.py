@@ -183,6 +183,24 @@ def lookup_circl(pairs):
     return out
 
 
+def lookup_threatfox(ioc):
+    code, d = http("https://threatfox-api.abuse.ch/api/v1/", json.dumps({"query": "search_ioc", "search_term": ioc}).encode(),
+                   {"Auth-Key": MB_KEY, "Content-Type": "application/json"})
+    if code != 200 or not d or d.get("query_status") != "ok" or not d.get("data"):
+        return None
+    x = d["data"][0]
+    return {"malware": x.get("malware_printable"), "threat": x.get("threat_type_desc"), "first_seen": x.get("first_seen")}
+
+
+def lookup_urlhaus(kind, value):
+    code, d = http(f"https://urlhaus-api.abuse.ch/v1/{kind}/", urllib.parse.urlencode({kind: value}).encode(), {"Auth-Key": MB_KEY})
+    if code != 200 or not d or d.get("query_status") != "ok":
+        return None
+    tags = d.get("tags") or [t for u in d.get("urls", [])[:5] for t in (u.get("tags") or [])]
+    return {"threat": d.get("threat") or "malware_download", "status": d.get("url_status") or f"{d.get('url_count', 0)} адресов",
+            "tags": sorted(set(tags))[:6]}
+
+
 def do_lookups(report):
     files = report["files"]
     interesting = [n for n in files if n["parent"] is None or n["type"].startswith(("PE32", "MS-DOS", "ELF", "Mach-O"))
@@ -215,6 +233,25 @@ def do_lookups(report):
                 lk["virustotal"][sha] = {"error": str(e)[:200]}
     else:
         lk["virustotal_off"] = "нет ключа VIRUSTOTAL_KEY в .env"
+    if MB_KEY:          # тот же ключ abuse.ch: найденные адреса — в базах серверов вредоносов
+        iocs = score._iocs(report)
+        hosts = [x["value"].split(":")[0] for k in ("domains", "ips") for x in iocs.get(k, [])][:25]
+        urls = [x["value"] for x in iocs.get("urls", []) if x["value"].lower().startswith("http")][:25]
+        lk["threatfox"], lk["urlhaus"] = {}, {}
+        for h in hosts:
+            try:
+                if (x := lookup_threatfox(h)):
+                    lk["threatfox"][h] = x
+                if (x := lookup_urlhaus("host", h)):
+                    lk["urlhaus"][h] = x
+            except Exception as e:
+                lk["ioc_error"] = str(e)[:200]
+        for u in urls:
+            try:
+                if (x := lookup_urlhaus("url", u)):
+                    lk["urlhaus"][u] = x
+            except Exception as e:
+                lk["ioc_error"] = str(e)[:200]
     report["lookups"] = lk
 
 

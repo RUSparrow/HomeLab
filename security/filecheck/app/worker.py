@@ -323,6 +323,9 @@ def name_findings(rel, desc, mime):
     name = Path(rel).name
     low = name.lower()
     out = []
+    for m in iocs.extract(name)["markers"]:
+        if m["cat"] == "inject":
+            out.append(dict(m, cat="str-inject", evidence=[name]))
     if "‮" in name or any(unicodedata.category(ch) == "Cf" for ch in name):
         out.append(dict(cat="name", points=30, title="В имени файла скрытые символы",
                         explain="Символ смены направления текста (RTLO) делает «gpj.exe» похожим на «exe.jpg».", evidence=[repr(name)]))

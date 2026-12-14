@@ -110,6 +110,28 @@ async function showReport(id) {
     return;
   }
   render(j, j.report);
+  // Пересказ Claude пишется после отчёта (служба на хосте) — ждём его до 4 минут
+  if (!j.report.ai && Date.now() / 1000 - (j.finished || 0) < 240) timer = setTimeout(() => showReport(id), 4000);
+}
+
+function aiCard(j, r) {
+  const a = r.ai;
+  if (!a) {
+    return Date.now() / 1000 - (j.finished || 0) < 240
+      ? `<section class="card progress"><div class="spinner" aria-hidden="true"></div><div><h2 style="margin:0">Простыми словами</h2>
+         <p class="muted" style="margin:2px 0 0">Claude пишет объяснение по найденному, обычно до минуты…</p></div></section>` : "";
+  }
+  if (a.error) return `<section class="card"><h2>Простыми словами</h2><p class="muted">Объяснение сейчас недоступно (${esc(a.error)}). Оценка выше от этого не зависит; попробую ещё раз через час.</p></section>`;
+  const list = (xs) => xs?.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  return `<section class="card ai">
+    <h2>Простыми словами</h2>
+    <p>${esc(a.what)}</p>
+    ${a.danger?.length ? `<h3>Что опасного</h3>${list(a.danger)}` : ""}
+    <h3>Куда могут уходить данные</h3><p>${esc(a.data)}</p>
+    <h3>Ставить или нет</h3><p>${esc(a.install)}</p>
+    ${a.if_installed?.length ? `<h3>Если уже запускал</h3>${list(a.if_installed)}` : ""}
+    <p class="ai__note">Пересказ написал Claude по результатам проверок выше. Вердикт и баллы ставят правила, ИИ их не меняет.</p>
+  </section>`;
 }
 
 function render(j, r) {
@@ -140,6 +162,8 @@ function render(j, r) {
         <a class="btn" href="#/">Другой файл</a>
       </div>
     </section>
+
+    ${aiCard(j, r)}
 
     <section class="card">
       <h2>Почему такая оценка</h2>

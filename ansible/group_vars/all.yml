@@ -75,4 +75,5 @@ user_units:
   - tools/claude-telegram/tg-panel.service
   - tools/osta-bot/osta-bot.service
   - tools/graphify-watch/graphify-watch.service
+  - security/filecheck/explain/filecheck-explain.service   # пересказ отчётов FileCheck через claude -p
   - tools/paperclip/paperclip.service

@@ -1,0 +1,14 @@
+[Unit]
+Description=FileCheck: пересказ отчётов через Claude Code (claude -p без инструментов)
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/HomeLab/security/filecheck
+ExecStart=/usr/bin/python3 -I %h/HomeLab/security/filecheck/explain/explain.py
+Restart=always
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

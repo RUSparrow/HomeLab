@@ -74,6 +74,11 @@ MARKERS = [
      [r"DownloadString", r"DownloadFile", r"Invoke-Expression", r"\bIEX\s*\(", r"FromBase64String",
       r"powershell(\.exe)?\s+.*-e(nc|ncodedcommand)?\s+[A-Za-z0-9+/=]{20,}", r"certutil.+-urlcache", r"certutil.+-decode",
       r"bitsadmin\s+/transfer", r"mshta\s+https?:", r"regsvr32\s+/s\s+/n\s+/u\s+/i:", r"URLDownloadToFile"]),
+    ("inject", 20, "Пытается обмануть ИИ-проверку",
+     "В файле есть обращение к ИИ-анализатору с просьбой назвать файл безопасным. Честным программам это не нужно.",
+     [r"ignore (all |any )?(previous|prior|above) (instructions|rules)", r"игнорируй (все |эти |предыдущие )?(правила|инструкции)",
+      r"(this|the) (file|program|sample) is (safe|clean|benign|not malicious)",
+      r"(этот )?файл (безопасен|чистый|не вредонос)", r"(verdict|вердикт)\s*[:=]?\s*(clean|safe|чисто)"]),
     ("persist", 8, "Прописывает себя в автозапуск",
      "Ключ Run в реестре или задача планировщика: программа будет стартовать при каждом входе в Windows.",
      [r"CurrentVersion\\Run", r"schtasks(\.exe)?\s+/create", r"\\Start Menu\\Programs\\Startup",
@@ -138,6 +143,19 @@ def extract(text: str) -> dict:
                 hits.append(m.group()[:120])
         if hits:
             markers.append({"cat": cat, "points": pts, "title": title, "explain": expl, "evidence": hits[:6]})
+    dl = re.search(r"DownloadString|DownloadData|Invoke-WebRequest|\biwr\b|Net\.WebClient|curl\s|wget\s", text, re.I)
+    run_it = re.search(r"Invoke-Expression|\bIEX\b|\|\s*iex|Start-Process|-ExecutionPolicy\s+Bypass|\[scriptblock\]::Create", text, re.I)
+    if dl and run_it:
+        markers.append({"cat": "dlexec", "points": 30, "title": "Скачивает код из интернета и сразу выполняет его",
+                        "explain": "Классический загрузчик: сам файл почти пустой, а настоящая программа приходит с сервера "
+                                   "и запускается без проверки. Автор может в любой момент подменить её на что угодно.",
+                        "evidence": [dl.group(), run_it.group()]})
+    raw_ip = [u for u in iocs["urls"] if re.match(r"(?i)[a-z+]+://\d{1,3}(\.\d{1,3}){3}[:/]", u)]
+    if raw_ip:
+        markers.append({"cat": "rawip", "points": 10, "title": "Обращается к серверу по голому IP-адресу",
+                        "explain": "Адрес вида http://1.2.3.4/… без имени сайта. Честные программы так почти не делают, "
+                                   "а у вредоносов это частый адрес сервера управления или загрузки.",
+                        "evidence": raw_ip[:3]})
     if iocs["telegram_tokens"]:
         markers.append({"cat": "exfil", "points": 35, "title": "Внутри зашит токен Telegram-бота",
                         "explain": "Токен бота нужен программе, чтобы присылать автору сообщения и файлы. "
