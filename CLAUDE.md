@@ -21,7 +21,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 
 ## Карта проекта (читать в начале каждой сессии)
 
-Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /print, /torrent, /prices, /text, /card, /line, /furgon, /tent, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
+Сервер ProDesk (Ubuntu, LAN 192.168.0.176). Сайты — https://spalab.duckdns.org/<сайт> (/graph, /files, /print, /torrent, /prices, /text, /card, /line, /furgon, /tent, /matchbox, /grafana; корень — панель): шлюз перекидывает на https://spalab.duckdns.org:<порт>. Имя указывает на LAN-адрес. Claude — единственный, кто его ведёт: git — источник правды,
 каждое изменение коммитится и пушится. Пользователь пишет по-русски и часто с телефона.
 
 | Папка | Что там | Где смотреть |
@@ -34,6 +34,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `web/files` | файлы проекта :8088 + папка «Plex» (медиадиски, всегда первая `/mnt/media`, своя корзина на тех же дисках, 1 день): просмотр, правка (CodeMirror, подсказки + локальный ИИ), загрузка, перенос, удаление в корзину `.trash/` (30 дней); скрытое .gitignore не видно и не трогается; без пароля, защита от чужих сайтов — заголовок `X-Files-Action`; FTP :21 (пассивные 30000–30009) включается кнопкой, пароль новый при каждом включении; веб-плеер `/play/…` в стиле VLC Modern (ffmpeg: оригинал или 1080p/720p с HDR→SDR, кодирует iGPU через VAAPI, на ТВ и для 4K HDR по умолчанию 720p, строка на поток в `docker logs files-browser`; дорожки, субтитры из MKV и .srt, серии, «продолжить» в `data/watch.json`) | `server.py`, `ops.py`, `ftp.py`, `media.py`, `static/player.js` |
 | `web/print` | печать :8091 (`/print`): PDF и Word (LibreOffice → PDF в `print-api`, без интернета), предпросмотр листов, поля, масштаб, сдвиг перетаскиванием; готовый PDF собирает браузер (pdf.js + pdf-lib), печать — диалог браузера или на HP Laser через CUPS хоста; то же приложением для Windows/macOS/Linux (Electron, `desktop/`, сборки в `web/download/`, не в git) | `web/js/app.js`, `api/server.py`, `desktop/README.md` |
 | `web/textcheck` | проверка текста :8084 (LanguageTool; эстонский — Vabamorf в `textcheck-api`) + локальный ИИ Ollama (Qwen2.5-Coder 1.5B, 4 ядра, модели в `ollama/`): подсказки кода в редакторе :8088; порты наружу не открыты | |
+| `web/matchbox` | Мэтчбокс :8096 (`/matchbox`): виш-лист фильмов и свайпы вместе; Rust, свой приватный репозиторий RUSparrow/matchbox (в `.gitignore`), наружу — Tailscale Funnel `ts-matchbox` | `README.md` там |
 | `web/cargo` | сайты грузоперевозок :8085–8087, общий 3D-планировщик | `shared/` |
 | `monitoring/` | Prometheus :9090, Grafana :3000, Loki, Alloy, экспортёры | дашборды: `grafana/dashboards/build.py` → JSON |
 | `tools/autodealfinder` | выгодные авто с ss.com → Telegram-группа | |

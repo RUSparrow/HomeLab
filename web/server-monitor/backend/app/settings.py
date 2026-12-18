@@ -55,6 +55,8 @@ DOCKER_DESCRIPTIONS = {
     "ts-line": "Tailscale Funnel: сайт «Белая линия» (:8085) в интернет, line.*.ts.net",
     "ts-furgon": "Tailscale Funnel: сайт «Фургон за час» (:8086) в интернет, furgon.*.ts.net",
     "ts-tent": "Tailscale Funnel: сайт «Тент Б» (:8087) в интернет, tent.*.ts.net",
+    "matchbox": "Мэтчбокс (:8096): виш-лист фильмов и сериалов, свайпы вместе",
+    "ts-matchbox": "Tailscale Funnel: Мэтчбокс (:8096) в интернет, matchbox.*.ts.net",
     "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
     "websites": "Веб-шлюз для сайтов",

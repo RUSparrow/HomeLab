@@ -41,6 +41,8 @@
     { "id": "telegram", "label": "Telegram", "about": "Группа с находками AutoDealFinder" },
     { "id": "duckdns", "label": "DuckDNS", "dir": "vpn/duckdns", "about": "Держит домен на текущем IP" },
     { "id": "torrent", "label": "qBittorrent", "dir": "media/torrent", "about": "Торренты :8092: качает в /mnt/media (медиатека Plex)" },
+    { "id": "matchbox", "label": "Мэтчбокс", "dir": "web/matchbox", "about": "Сайт :8096 (/matchbox): виш-лист фильмов и сериалов, свайпы вместе; код в репозитории RUSparrow/matchbox" },
+    { "id": "ts-matchbox", "label": "Tailscale Funnel Мэтчбокса", "dir": "web/matchbox", "about": "matchbox.*.ts.net → шлюз :8096, вход без VPN" },
     { "id": "torrent-helper", "label": "Помощник торрентов", "dir": "media/torrent/helper", "about": "Фильм/сериал, порядок серий, проверка для Plex, зависшие" }
   ],
   "routes": [
@@ -52,6 +54,8 @@
     { "from": "gateway", "to": "paperclip", "what": "панель агентов" },
     { "from": "gateway", "to": "print", "what": "документы на печать" },
     { "from": "gateway", "to": "filecheck", "what": "файлы на проверку" },
+    { "from": "gateway", "to": "matchbox", "what": "виш-лист и свайпы" },
+    { "from": "ts-matchbox", "to": "gateway", "what": "посетители из интернета (Funnel)" },
     { "from": "filecheck", "to": "filecheck-worker", "what": "задания и отчёты через общую папку data/" },
     { "from": "clamav", "to": "filecheck-worker", "what": "базы сигнатур (только чтение)" },
     { "from": "filecheck", "to": "malware-db", "what": "SHA-256 файлов, адреса (ThreatFox, URLhaus); правила YARA обратно" },

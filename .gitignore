@@ -70,3 +70,4 @@ web/print/web/download/
 media/torrent/config/
 media/torrent/.qbt-admin-password
 docs/ideas/
+web/matchbox/              # отдельный репозиторий RUSparrow/matchbox

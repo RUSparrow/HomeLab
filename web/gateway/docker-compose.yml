@@ -21,6 +21,7 @@ services:
       - "8091:8091"
       - "8092:8092"     # торренты (qBittorrent на хосте)
       - "8095:8095"     # проверка файлов (security/filecheck)
+      - "8096:8096"     # Мэтчбокс (web/matchbox, свой репозиторий)
     volumes:
       - ../server-monitor/frontend:/sites/server-monitor:ro
       - ../pricefinder/web:/sites/pricefinder:ro
@@ -44,6 +45,7 @@ services:
       - aperisolve
       - print
       - filecheck
+      - matchbox
     restart: unless-stopped
 
 networks:
@@ -65,3 +67,6 @@ networks:
   filecheck:
     external: true
     name: filecheck_default
+  matchbox:
+    external: true
+    name: matchbox_default

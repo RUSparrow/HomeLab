@@ -304,6 +304,25 @@
                 gateway: "{{ item.gateway | default(omit) }}"
           loop: "{{ docker_networks }}"
 
+        # Мэтчбокс живёт в своём приватном репозитории (нужен SSH-ключ GitHub пользователя).
+        # Ключи TMDB/OMDb — в web/matchbox/.env, без них сайт запускается, но не ищет фильмы.
+        - name: Мэтчбокс — клонировать репозиторий
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.git:
+            repo: git@github.com:RUSparrow/matchbox.git
+            dest: "{{ homelab_path }}/web/matchbox"
+            update: false
+            accept_newhostkey: true
+
+        - name: Мэтчбокс — .env из примера, если его нет
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.copy:
+            src: "{{ homelab_path }}/web/matchbox/.env.example"
+            dest: "{{ homelab_path }}/web/matchbox/.env"
+            remote_src: true
+            force: false
+            mode: "0600"
+
         # Владелец — тот пользователь, от которого пишет контейнер (иначе сервис не запустится)
         - name: Папки с данными сервисов
           ansible.builtin.file:
@@ -327,6 +346,7 @@
             - { path: media/torrent/config }
             - { path: media/torrent/helper/data }
             - { path: security/filecheck/data }                           # FileCheck: контейнеры пишут от uid 1000
+            - { path: web/matchbox/data/app, owner: "10096" }             # Мэтчбокс: пользователь matchbox в контейнере
 
         - name: Данные AutoDealFinder (контейнер пишет от пользователя nobody)
           ansible.builtin.file:
