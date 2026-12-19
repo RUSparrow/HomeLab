@@ -4,8 +4,8 @@
 
 ## Как пользоваться
 
-- Кинуть `.torrent` в папку **`Торренты`** — вторая сверху на сайте «Файлы» :8088 (`~/HomeLab/Торренты`),
-  или в «Plex» → `Торренты` (`/mnt/media/Торренты`, её же видно в Samba).
+- Кинуть `.torrent` в папку **`torrents`** — вторая сверху на сайте «Файлы» :8088 (`~/HomeLab/torrents`),
+  или в «Plex» → `torrents` (`/mnt/media/torrents`, её же видно в Samba).
   Через пару секунд торрент добавится и начнёт качаться, а `.torrent` удалится.
 - Можно и в веб-интерфейсе: «+» → файл или magnet-ссылка.
 - Фильм ложится в `/mnt/media`, сериал — в `/mnt/media/Serials` (это библиотеки Plex «Movies» и «TV Shows»).
@@ -38,7 +38,7 @@ Samsung не умеет Dolby Vision (DV без HDR10-слоя = фиолето�
   роутер TP-Link открывает сам (UPnP / NAT-PMP), ufw выключен. WebUI — :8093; без пароля пускает только
   localhost и подсеть Docker 172.16.0.0/12 (то есть шлюз), из LAN напрямую — с паролем (`.qbt-admin-password`, не в git).
 - `torrent-helper` — Python + ffmpeg, опрашивает API qBittorrent раз в 10 с; сам смотрит папки-приёмники
-  (`/drop` = `~/HomeLab/Торренты`, `/mnt/media/Торренты`) и добавляет .torrent через API — встроенное слежение
+  (`/drop` = `~/HomeLab/torrents`, `/mnt/media/torrents`) и добавляет .torrent через API — встроенное слежение
   qBittorrent за папкой через Docker пропускало файлы; на 172.17.0.1:8094 — пауза на время
   (шлюз отдаёт её как `/homelab/api/`). При старте применяет
   **`helper/prefs.json`** — все настройки qBittorrent (папки, порт, DHT/PEX/LSD, список трекеров

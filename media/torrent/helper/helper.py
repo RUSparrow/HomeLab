@@ -26,7 +26,7 @@ TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID", "")
 STATE_FILE = "/data/state.json"
 MEDIA = "/mnt/media"
 SERIALS = "/mnt/media/Serials"
-DROPS = ["/drop", "/mnt/media/Торренты"]        # папки-приёмники .torrent (сами следим: inotify через Docker ненадёжен)
+DROPS = ["/drop", "/mnt/media/torrents"]        # папки-приёмники .torrent (сами следим: inotify через Docker ненадёжен)
 VIDEO_EXT = (".mkv", ".mp4", ".m4v", ".avi", ".ts", ".m2ts", ".mov", ".wmv", ".mpg", ".mpeg", ".webm")
 TAG = "auto"
 STALL_REANNOUNCE = 2 * 86400
@@ -397,7 +397,7 @@ def tick(state):
 
 def apply_prefs():
     """Настройки qBittorrent живут в git (prefs.json) — применяем при каждом старте помощника."""
-    os.makedirs(f"{MEDIA}/Торренты", exist_ok=True)       # папка-приёмник .torrent
+    os.makedirs(f"{MEDIA}/torrents", exist_ok=True)       # папка-приёмник .torrent
     prefs = open(os.path.join(os.path.dirname(__file__), "prefs.json")).read()
     for _ in range(60):
         try:
