@@ -1,5 +1,8 @@
 # mama-bot — Claude в Telegram для мамы
 
+**Выключен с 2026-12-22** (мама не пользуется): служба отключена, linger снят, в манифесте его нет.
+Включить: `sudo loginctl enable-linger mama`, затем `M systemctl --user enable --now mama-bot` (см. ниже).
+
 Бот (@mamajanabot): тексты, переводы, разбор фото, напоминания. Картинки не рисует.
 
 Отдельная сессия Claude Code с плагином Telegram, как `tools/claude-telegram`, но под **пользователем
