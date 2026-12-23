@@ -1,0 +1,12 @@
+name: isponsorblocktv
+
+# Пропуск рекламы и спонсорских вставок в YouTube на телевизоре Samsung.
+# Подключается к приложению YouTube на ТВ как «телефон» (Lounge API), жмёт «Пропустить» и глушит рекламу.
+# Настройки (привязка к ТВ) — в data/config.json, не в git. Первичная настройка — README.md.
+services:
+  isponsorblocktv:
+    image: ghcr.io/dmunozv04/isponsorblocktv:latest
+    container_name: isponsorblocktv
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

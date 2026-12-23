@@ -25,6 +25,7 @@ DOCKER_DESCRIPTIONS = {
     "aperisolve-redis": "AperiSolve: очередь задач",
     "alloy": "Сбор логов и телеметрии",
     "autodealfinder": "Выгодные авто с ss.com → Telegram",
+    "isponsorblocktv": "Пропуск рекламы YouTube на ТВ Samsung",
     "amnezia-awg2": "VPN-сервер Amnezia",
     "clamav": "Антивирусная проверка файлов",
     "deploy-agent": "Агент развертывания",

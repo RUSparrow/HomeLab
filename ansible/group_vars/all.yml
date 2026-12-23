@@ -58,6 +58,7 @@ compose_env:
 compose_create_only:
   - security/clamav
   - games/minecraft
+  - tools/isponsorblocktv   # реклама YouTube на ТВ; стартовать после настройки по README (нужен data/config.json)
 
 # Секреты, которых нет в git. Без них соответствующие сервисы не заработают.
 required_secrets:
