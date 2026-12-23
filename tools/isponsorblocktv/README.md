@@ -12,11 +12,13 @@
 2. На сервере:
    ```bash
    cd ~/HomeLab/tools/isponsorblocktv
-   docker run --rm -it -v ./data:/app/data ghcr.io/dmunozv04/isponsorblocktv:latest setup
+   docker run --rm -it -v ./data:/app/data ghcr.io/dmunozv04/isponsorblocktv:latest setup-cli
    ```
-   Добавить устройство по коду с ТВ, включить «Skip ads» / «Mute ads», категории SponsorBlock (sponsor, selfpromo, intro…),
-   сохранить. Получится `data/config.json`.
+   Ответы мастера: прокси — нет, добавить устройство — да, код с ТВ; категории `sponsor selfpromo interaction exclusive_access`;
+   отправлять статистику — нет; mute ads — да; skip ads — да; autoplay — да; адрес API — Enter. Получится `data/config.json`.
 3. Запуск: `docker compose up -d`, проверка: `docker logs -f isponsorblocktv`.
 
 Привязка — по коду из YouTube, поэтому ТВ и сервер не обязаны быть в одной сети.
 Если YouTube на ТВ «отвяжется» (сброс приложения) — повторить шаги 1–2.
+
+Настроено 2026-12-24: привязан «YouTube on TV» (Samsung Series 7).

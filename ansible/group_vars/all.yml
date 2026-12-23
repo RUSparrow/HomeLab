@@ -46,6 +46,7 @@ compose_projects:
   - media/torrent           # торренты :8092 (qBittorrent в сети хоста + помощник)
   - security/filecheck      # проверка файлов :8095; сеть filecheck_default нужна шлюзу
   - web/matchbox            # Мэтчбокс :8096 (репозиторий RUSparrow/matchbox) + ts-matchbox; сеть matchbox_default нужна шлюзу
+  - tools/isponsorblocktv   # реклама YouTube на ТВ; без data/config.json (привязка, README) сам выключается и перезапускается
   - web/gateway
 
 # Окружение для docker compose. Без аттестаций сборка повторяема: тот же код — тот же образ,
@@ -58,7 +59,6 @@ compose_env:
 compose_create_only:
   - security/clamav
   - games/minecraft
-  - tools/isponsorblocktv   # реклама YouTube на ТВ; стартовать после настройки по README (нужен data/config.json)
 
 # Секреты, которых нет в git. Без них соответствующие сервисы не заработают.
 required_secrets:
