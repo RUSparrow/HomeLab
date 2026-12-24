@@ -27,6 +27,7 @@ STATE_FILE = Path(os.getenv("LAN_FILE", "/state/lan.json"))
 OUI_FILE = Path("/usr/share/ieee-data/oui.csv")
 INTERVAL = 300
 FORGET_AFTER = 30 * 86400
+HISTORY = 86400  # сколько хранить отметки «кто был в сети» и трафик роутера
 HOST = "/proc/1/net"  # сеть хоста (pid: host)
 
 # Порт → что это значит для человека
@@ -196,6 +197,8 @@ def _upnp_info(url: str) -> dict:
         stype = svc.findtext(f"{p}serviceType", "", ns)
         if "WANIPConnection" in stype or "WANPPPConnection" in stype:
             info["wan"] = (urllib.request.urljoin(url, svc.findtext(f"{p}controlURL", "", ns)), stype)
+        if "WANCommonInterfaceConfig" in stype:  # счётчики байт интернета
+            info["wancfg"] = (urllib.request.urljoin(url, svc.findtext(f"{p}controlURL", "", ns)), stype)
     return {k: v for k, v in info.items() if v}
 
 
@@ -209,9 +212,15 @@ def _soap(url: str, stype: str, action: str, args: str = "") -> str:
         return r.read(50_000).decode(errors="ignore")
 
 
-def _router_wan(wan: tuple[str, str]) -> dict:
+def _router_wan(wan: tuple[str, str], cfg: tuple[str, str] | None) -> dict:
     url, stype = wan
     out = {"forwards": []}
+    if cfg:  # всего байт через интернет с включения роутера (у TP-Link счётчик 32-битный)
+        for key, action in (("rx", "GetTotalBytesReceived"), ("tx", "GetTotalBytesSent")):
+            try:
+                out[key] = int(re.search(r"<NewTotalBytes\w+>(\d+)<", _soap(*cfg, action)).group(1))
+            except Exception:
+                pass
     try:
         m = re.search(r"<NewExternalIPAddress>([^<]*)<", _soap(url, stype, "GetExternalIPAddress"))
         out["external_ip"] = m.group(1) if m else ""
@@ -288,7 +297,7 @@ def scan() -> None:
             mdns, nb = _mdns(ip), _netbios(ip)
             upnp = _upnp_info(locations[ip]) if ip in locations else {}
             d = {"ip": ip, "mac": arp[ip], "vendor": _vendor(arp[ip]), "ports": _ports(ip),
-                 "mdns": mdns, "netbios": nb, "upnp": {k: v for k, v in upnp.items() if k != "wan"}}
+                 "mdns": mdns, "netbios": nb, "upnp": {k: v for k, v in upnp.items() if k not in ("wan", "wancfg")}}
             d["model"] = " ".join(x for x in (upnp.get("manufacturer"), upnp.get("modelName"),
                                               upnp.get("modelNumber")) if x)
             if 8001 in d["ports"]:  # Samsung TV сам говорит имя и модель
@@ -301,7 +310,7 @@ def scan() -> None:
                     pass
             d["name"] = upnp.get("friendlyName") or mdns or nb
             if ip == gw and "wan" in upnp:
-                d["wan"] = _router_wan(upnp["wan"])
+                d["wan"] = _router_wan(upnp["wan"], upnp.get("wancfg"))
             return d
 
         with ThreadPoolExecutor(16) as ex:
@@ -314,6 +323,10 @@ def scan() -> None:
         now = int(time.time())
         with _lock:
             devices = _state["devices"]
+            router = next((d.get("wan") for d in found if d.get("wan")), {})
+            hist = [h for h in _state.get("history", []) if now - h["t"] <= HISTORY]
+            hist.append({"t": now, "on": [d["mac"] for d in found], "rx": router.get("rx"), "tx": router.get("tx")})
+            _state["history"] = hist
             for d in found:
                 wan = d.pop("wan", None)
                 if wan is not None:
@@ -366,10 +379,20 @@ def start():
 def status() -> dict:
     with _lock:
         devs = [dict(d, online=d["last_seen"] == _state["scanned_at"]) for d in _state["devices"].values()]
-        out = {k: v for k, v in _state.items() if k != "devices"}
+        out = {k: v for k, v in _state.items() if k not in ("devices", "history")}
+        hist = list(_state.get("history", []))
     devs.sort(key=lambda d: (not d["online"], IPv4Address(d["ip"])))
     for d in devs:
         d["kind_label"] = KINDS[d["kind"]]
         d["services"] = [f"{p} {PORTS[p]}" for p in d["ports"]]
-    out.update(devices=devs, running=_running.is_set(), interval=INTERVAL)
+        d["presence"] = "".join("1" if d["mac"] in h["on"] else "0" for h in hist)
+    # Трафик между соседними сканами; счётчик роутера переполняется на 4 ГБ и сбрасывается при перезагрузке
+    def delta(p, h, key):
+        if not p or h["t"] - p["t"] > 3 * INTERVAL or p.get(key) is None or h.get(key) is None:
+            return None  # первый замер или долгий перерыв
+        n = h[key] - p[key] if h[key] >= p[key] else h[key] + 2**32 - p[key]
+        return n if n < 2**31 else None
+    # Трафик между соседними сканами, по отметке на каждый скан (как presence у устройств)
+    timeline = [[h["t"], delta(p, h, "rx"), delta(p, h, "tx")] for p, h in zip([None] + hist[:-1], hist)]
+    out.update(devices=devs, timeline=timeline, running=_running.is_set(), interval=INTERVAL)
     return out

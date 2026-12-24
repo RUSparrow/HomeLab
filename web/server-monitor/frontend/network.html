@@ -91,6 +91,27 @@
     .fw td { padding: .4rem .5rem; border-bottom: 1px solid rgba(234,234,236,.06); overflow-wrap: anywhere; }
     .fw td.mono { white-space: nowrap; }
     .note { color: var(--muted); font-size: .75rem; margin-top: .6rem; line-height: 1.5; }
+    /* Кто был в сети за сутки: строка на устройство, полоса 24 часа */
+    .tl { margin-top: 2.2rem; }
+    .tl-row { display: grid; grid-template-columns: minmax(150px, 220px) 120px 1fr; gap: .4rem 1rem; align-items: center;
+      padding: .45rem .5rem; border-bottom: 1px solid rgba(234,234,236,.06); font-size: .8rem; }
+    .tl-row--head { font: 500 .62rem 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+      border-bottom-color: rgba(234,234,236,.14); }
+    .tl-row--net { background: rgba(122,167,224,.05); }
+    .tl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tl-name small { display: block; color: var(--muted); font: .68rem 'Geist Mono', monospace; }
+    .tl-now { font-size: .74rem; color: var(--muted); }
+    .tl-now--on { color: #4ade80; }
+    .tl svg { width: 100%; min-width: 0; height: 18px; display: block; cursor: crosshair; overflow: hidden; }
+    .tl-ticks { position: relative; height: 14px; font: .62rem 'Geist Mono', monospace; color: var(--muted); }
+    .tl-ticks span { position: absolute; transform: translateX(-50%); }
+    .tl-tip { position: fixed; z-index: 5; pointer-events: none; background: #1d1e23; border: 1px solid rgba(234,234,236,.2);
+      border-radius: 6px; padding: .45rem .6rem; font-size: .74rem; line-height: 1.45; max-width: 280px; display: none; }
+    @media (max-width: 640px) {
+      .tl-row { grid-template-columns: 1fr auto; }
+      .tl-row > svg, .tl-row > .tl-bar { grid-column: 1 / -1; }
+      .tl-row--head > span:nth-child(2) { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -104,6 +125,8 @@
         <p class="lan-meta" id="lan-meta">загрузка…</p>
       </div>
       <ul class="tree" id="lan-tree"></ul>
+      <div class="tl" id="lan-tl"></div>
+      <div class="tl-tip" id="tl-tip"></div>
       <div id="lan-fw"></div>
       <p class="note">Роутер не спрашиваем: сервер раз в 5 минут опрашивает все адреса подсети. Имена — из mDNS, NetBIOS и UPnP самих устройств,
         производитель — по MAC. «Случайный MAC» — телефон или ноутбук скрывает настоящий адрес. Нажмите на карточку — подробности.</p>
@@ -362,12 +385,78 @@
     const routerCard = router ? card(router, rt.external_ip ? `<div class="dev__sub mono" style="margin-top:.3rem">внешний IP ${esc(rt.external_ip)}</div>` : "")
       : `<div class="dev dev--key"><div class="dev__name">Роутер</div><div class="dev__sub mono">${esc(l.gateway || "")}</div></div>`;
     $("lan-tree").innerHTML = l.scanned_at ? `<li><div class="group-label">Интернет</div><ul><li><div class="cards">${routerCard}</div><ul>${branches}</ul></li></ul></li>` : "";
+    renderTimeline(l);
     const name = (ip) => { const d = devs.find((x) => x.ip === ip); return d ? (d.name || d.vendor || d.kind_label) : ""; };
     $("lan-fw").innerHTML = fw.length ? `<h2 style="font-size:1.15rem;margin-top:2rem">Открыто в интернет через роутер (UPnP) · ${fw.length}</h2>
       <table class="fw"><thead><tr><th>Снаружи</th><th>Куда</th><th>Кто открыл</th></tr></thead><tbody>${fw.map((f) =>
         `<tr><td class="mono">${esc(f.port)}/${esc(f.proto)}</td><td>${esc(name(f.to))} <span class="mono" style="color:var(--muted)">${esc(f.to)}:${esc(f.to_port)}</span></td><td>${esc(f.what.replace("&gt;", ">"))}</td></tr>`).join("")}</tbody></table>
       <p class="note">Эти порты программы открыли сами через UPnP — к ним можно подключиться из интернета. Незнакомое — повод проверить устройство или выключить UPnP в роутере.</p>` : "";
   }
+
+  // ---------- Кто был в сети за сутки ----------
+  const W = 1440;  // минут в сутках = ширина полосы в SVG
+  const mb = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + " ГБ" : Math.round(b / 1e6) + " МБ";
+  const hhmm = (t) => new Date(t * 1000).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  let tl = null;  // данные для подсказки
+
+  function nightRects(start) {   // 23:00–07:00 чуть темнее: видно, кто сидит ночью
+    let r = "";
+    for (let t = start - 86400; t < start + 86400; t += 3600) {
+      const h = new Date(t * 1000).getHours();
+      if (h >= 23 || h < 7) r += `<rect x="${(t - start) / 60}" y="0" width="60" height="18" fill="rgba(122,167,224,.16)"/>`;
+    }
+    return r;
+  }
+  function strip(inner, start) {
+    return `<svg viewBox="0 0 ${W} 18" preserveAspectRatio="none" data-strip>${nightRects(start)}<rect width="${W}" height="18" fill="rgba(234,234,236,.03)"/>${inner}<line class="cur" x1="-10" x2="-10" y1="0" y2="18" stroke="#eaeaec" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function renderTimeline(l) {
+    const line = l.timeline || [], step = (l.interval || 300) / 60;
+    const now = Date.now() / 1000, start = now - 86400;
+    const x = (t) => ((t - start) / 60 - step).toFixed(1);
+    const devs = (l.devices || []).filter((d) => d.kind !== "router" && d.kind !== "server" && d.presence.includes("1"));
+    devs.sort((a, b) => b.online - a.online || b.last_seen - a.last_seen);
+    tl = { line, devs, start };
+    if (line.length < 2) { $("lan-tl").innerHTML = `<h2 style="font-size:1.15rem">Кто был в сети за сутки</h2><p class="note">История копится с этого момента: отметка каждые 5 минут.</p>`; return; }
+    const maxRx = Math.max(1, ...line.map((p) => p[1] || 0));
+    const total = line.reduce((s, p) => s + (p[1] || 0), 0), totalTx = line.reduce((s, p) => s + (p[2] || 0), 0);
+    const bars = line.filter((p) => p[1] != null).map((p) => { const h = Math.max(1, 18 * p[1] / maxRx);
+      return `<rect x="${x(p[0])}" y="${18 - h}" width="${step}" height="${h}" fill="#7aa7e0"/>`; }).join("");
+    let ticks = "";
+    for (let t = Math.ceil(start / 10800) * 10800; t < now; t += 10800)
+      ticks += `<span style="left:${((t - start) / 864).toFixed(2)}%">${hhmm(t)}</span>`;
+    const rows = devs.map((d) => {
+      const on = [...d.presence].map((c, i) => c === "1" && line[i] ? `<rect x="${x(line[i][0])}" y="3" width="${step + 0.6}" height="12" fill="#fbb26a"/>` : "").join("");
+      return `<div class="tl-row"><div class="tl-name">${esc(d.name || d.model || (d.vendor !== "случайный MAC" && d.vendor) || d.kind_label)}<small>${esc(d.kind_label)} · ${esc(d.ip)}</small></div>
+        <div class="tl-now${d.online ? " tl-now--on" : ""}">${d.online ? "● в сети" : "был " + ago(d.last_seen)}</div>${strip(on, start)}</div>`;
+    }).join("");
+    $("lan-tl").innerHTML = `<h2 style="font-size:1.15rem">Кто был в сети за сутки</h2>
+      <div class="tl-row tl-row--head"><span>Устройство</span><span>Сейчас</span><span>24 часа · ночь 23–07 подсвечена</span></div>
+      <div class="tl-row tl-row--net"><div class="tl-name">Интернет, весь дом<small>↓ ${mb(total)} · ↑ ${mb(totalTx)}</small></div><div class="tl-now">пик ${mb(maxRx)} / ${step} мин</div>${strip(bars, start)}</div>
+      ${rows}
+      <div class="tl-row tl-axis"><span></span><span></span><div class="tl-bar tl-ticks">${ticks}</div></div>
+      <p class="note">Наведите на полосу — покажет время, трафик и кто был в сети. Трафик — общий счётчик роутера: по каждому устройству отдельно роутер без входа в него не отдаёт.
+        Оранжевое — устройство было в сети (подключено, не обязательно что-то качало).</p>`;
+  }
+  function tlHover(e) {
+    const svg = e.target.closest("svg[data-strip]"), tip = $("tl-tip");
+    if (!svg || !tl) { tip.style.display = "none"; document.querySelectorAll("#lan-tl .cur").forEach((c) => c.setAttribute("x1", -10) || c.setAttribute("x2", -10)); return; }
+    const r = svg.getBoundingClientRect(), t = tl.start + (e.clientX - r.left) / r.width * 86400;
+    let i = tl.line.findIndex((p) => p[0] >= t);
+    if (i < 0) i = tl.line.length - 1;
+    const p = tl.line[i];
+    if (Math.abs(p[0] - t) > 900) { tip.style.display = "none"; return; }
+    const pos = (t - tl.start) / 60;
+    document.querySelectorAll("#lan-tl .cur").forEach((c) => { c.setAttribute("x1", pos); c.setAttribute("x2", pos); });
+    const who = tl.devs.filter((d) => d.presence[i] === "1").map((d) => esc(d.name || d.model || d.kind_label));
+    tip.innerHTML = `<b>${hhmm(p[0] - 300)}–${hhmm(p[0])}</b><br>${p[1] != null ? `интернет ↓ ${mb(p[1])} ↑ ${mb(p[2] || 0)}` : "трафик: нет данных"}<br><span style="color:var(--muted)">в сети:</span> ${who.join(", ") || "никого"}`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = (e.clientY + 16) + "px";
+  }
+  $("lan-tl").addEventListener("mousemove", tlHover);
+  $("lan-tl").addEventListener("mouseleave", tlHover);
+  $("lan-tl").addEventListener("click", tlHover);  // на телефоне — по нажатию
   async function lanTick() {
     try { const r = await fetch("/api/lan", { cache: "no-store" }); if (r.ok) renderLan(await r.json()); } catch (e) {}
   }
