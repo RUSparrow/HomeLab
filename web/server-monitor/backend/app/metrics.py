@@ -406,6 +406,7 @@ def get_docker_containers() -> dict:
                 "uptime_seconds": _container_uptime(container),
                 "restart_count": int(attrs.get("RestartCount") or 0),
                 "exit_code": (attrs.get("State") or {}).get("ExitCode"),
+                "restart_policy": ((attrs.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or "no",
                 "finished_at": (attrs.get("State") or {}).get("FinishedAt", ""),
                 "compose_project": project,
                 "compose_service": service,
@@ -429,10 +430,13 @@ def get_docker_containers() -> dict:
 
     stacks = []
     for (kind, group_name), members in groups.items():
-        container_count = len(members)
-        running_count = sum(1 for c in members if c["status"] == "running")
-        statuses = {c["status"] for c in members}
-        health_states = {c["health"] for c in members}
+        # Разовые задачи (restart: "no", завершились с кодом 0, напр. aperisolve-initdb) статус стека не портят.
+        active = [c for c in members
+                  if not (c["status"] == "exited" and c["exit_code"] == 0 and c["restart_policy"] == "no")] or members
+        container_count = len(active)
+        running_count = sum(1 for c in active if c["status"] == "running")
+        statuses = {c["status"] for c in active}
+        health_states = {c["health"] for c in active}
 
         if statuses & {"restarting", "removing"} or "starting" in health_states:
             stack_status = "partial"
