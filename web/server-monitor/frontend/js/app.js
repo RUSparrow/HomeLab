@@ -5,6 +5,8 @@
    ========================================================= */
 
 const REFRESH_INTERVAL = 5000;
+const IDLE_REFRESH = 15000;   // вкладка открыта, но минуту без действий — реже
+const IDLE_AFTER = 60000;
 const HISTORY_REFRESH = 30000;
 const RANGE_LABELS = { "1h": "1 ч", "6h": "6 ч", "24h": "24 ч" };
 const API_HEADERS = { "X-Requested-With": "server-monitor" };
@@ -696,10 +698,10 @@ function renderConnText() {
   const time = state.lastOk.toLocaleTimeString("ru-RU");
   if (conn.classList.contains("is-error")) return setText($("conn-text"), `Нет связи · данные на ${time}`);
   // Ответ задерживается дольше трёх циклов — сервер жив, но данные не свежие
-  const late = ago * 1000 > REFRESH_INTERVAL * 3;
+  const late = ago * 1000 > currentInterval() * 3;
   conn.classList.toggle("is-late", late);
   setText($("conn-text"), late ? `Задержка · данные ${fmtAgoShort(ago)}` : `Онлайн · ${ago < 2 ? "только что" : fmtAgoShort(ago)}`);
-  conn.title = `Последнее обновление: ${time}. Данные обновляются каждые ${REFRESH_INTERVAL / 1000} с.`;
+  conn.title = `Последнее обновление: ${time}. Данные обновляются каждые ${currentInterval() / 1000} с.`;
 }
 
 function fmtAgoShort(sec) {
@@ -768,12 +770,30 @@ async function fetchMetrics() {
   }
 }
 
+// Без движения мыши, касаний и клавиш минуту — опрос раз в 15 с, при действии сразу снова 5 с.
+let lastActive = Date.now(), lastFetch = 0;
+const isIdle = () => Date.now() - lastActive > IDLE_AFTER;
+const currentInterval = () => (isIdle() ? IDLE_REFRESH : REFRESH_INTERVAL);
+function pollTick() {
+  if (Date.now() - lastFetch < currentInterval() - 500) return;
+  lastFetch = Date.now();
+  fetchMetrics();
+}
+for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) {
+  document.addEventListener(ev, () => {
+    const wasIdle = isIdle();
+    lastActive = Date.now();
+    if (wasIdle && !document.hidden) pollTick();
+  }, { passive: true });
+}
+
 function startPolling() {
   clearInterval(state.timer);
   clearInterval(state.historyTimer);
-  fetchMetrics();
+  lastFetch = 0;
+  pollTick();
   fetchHistory();
-  state.timer = setInterval(fetchMetrics, REFRESH_INTERVAL);
+  state.timer = setInterval(pollTick, REFRESH_INTERVAL);
   state.historyTimer = setInterval(fetchHistory, HISTORY_REFRESH);
 }
 
