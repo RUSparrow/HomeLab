@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import exporter, history, insights, speedtest
+from app import exporter, history, insights, lan, speedtest
 from app.metrics import collect_all, get_docker_containers
 
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parent.parent.parent / "frontend"))
@@ -45,6 +45,7 @@ def health():
 def _start_history():
     history.start()
     speedtest.start()
+    lan.start()
 
 
 @app.on_event("shutdown")
@@ -105,6 +106,21 @@ def speedtest_run():
     if speedtest.status()["running"]:
         return {"started": False, "detail": "Замер уже идёт"}
     threading.Thread(target=speedtest.run_now, daemon=True).start()
+    return {"started": True}
+
+
+@app.get("/api/lan")
+def lan_status():
+    """Устройства домашней сети (вкладка «Сеть»)."""
+    return lan.status()
+
+
+@app.post("/api/lan/scan", status_code=202)
+def lan_scan():
+    """Скан по кнопке: ~20 с в фоне, результат — в /api/lan."""
+    if lan.status()["running"]:
+        return {"started": False, "detail": "Скан уже идёт"}
+    threading.Thread(target=lan.scan, daemon=True).start()
     return {"started": True}
 
 

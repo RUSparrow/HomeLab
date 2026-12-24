@@ -36,12 +36,80 @@
     }
     .scroll { overflow-x: auto; }
     svg { width: 100%; min-width: 1000px; display: block; }
+
+    h2 {
+      font-family: 'Instrument Serif', 'Noto Serif', serif;
+      font-size: 1.5rem; font-weight: 400; letter-spacing: -0.01em; margin: 3rem 0 1rem;
+    }
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+    /* Устройства домашней сети: дерево интернет → роутер → группы карточек */
+    .lan-head { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin-bottom: 1.25rem; }
+    .lan-meta { color: var(--muted); font-size: .78rem; }
+    .lan-meta b { color: var(--ink); font-weight: 500; }
+    .btn {
+      font: 500 .8rem 'Geist', sans-serif; color: #0e0e11; background: var(--accent);
+      border: 0; border-radius: 6px; padding: .5rem .9rem; cursor: pointer;
+    }
+    .btn:disabled { opacity: .55; cursor: progress; }
+    .tree, .tree ul { list-style: none; }
+    .tree ul { margin-left: 1.1rem; padding-left: 1.1rem; border-left: 1px solid rgba(234,234,236,.14); }
+    .tree li { position: relative; padding: .45rem 0; }
+    .tree ul > li::before {
+      content: ""; position: absolute; left: -1.1rem; top: 1.25rem; width: .9rem;
+      border-top: 1px solid rgba(234,234,236,.14);
+    }
+    .tree ul > li:last-child::after {   /* линия ствола заканчивается на последней ветке */
+      content: ""; position: absolute; left: -1.2rem; top: 1.3rem; bottom: 0; width: 3px; background: var(--paper);
+    }
+    .group-label { font: 500 .66rem 'Geist Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: .3rem 0 .55rem; }
+    .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .9rem; }
+    .groups .cards { grid-template-columns: 1fr; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
+    .dev {
+      background: #15161a; border: 1px solid rgba(234,234,236,.12); border-radius: 8px;
+      padding: .65rem .75rem; font-size: .8rem; min-width: 0;
+    }
+    .dev--key { border-color: rgba(251,178,106,.55); background: rgba(251,178,106,.06); }
+    .dev--off { opacity: .5; }
+    .dev summary { list-style: none; cursor: pointer; }
+    .dev summary::-webkit-details-marker { display: none; }
+    .dev__top { display: flex; gap: .4rem; align-items: center; }
+    .dev__kind { font: 500 .6rem 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+      border: 1px solid rgba(234,234,236,.2); border-radius: 3px; padding: .05rem .3rem; white-space: nowrap; }
+    .dev--key .dev__kind { color: var(--accent); border-color: rgba(251,178,106,.5); }
+    .dev__new { font: 600 .6rem 'Geist Mono', monospace; color: #0e0e11; background: #4ade80; border-radius: 3px; padding: .05rem .3rem; }
+    .dev__name { font-weight: 600; font-size: .9rem; margin: .35rem 0 .1rem; overflow-wrap: anywhere; }
+    .dev__sub { color: var(--muted); font-size: .72rem; overflow-wrap: anywhere; }
+    .chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .4rem; }
+    .chip { font: .64rem 'Geist Mono', monospace; color: #c9cbd0; background: rgba(234,234,236,.07); border-radius: 3px; padding: .1rem .3rem; }
+    .dev dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; margin-top: .6rem; padding-top: .5rem;
+      border-top: 1px solid rgba(234,234,236,.1); font-size: .72rem; }
+    .dev dt { color: var(--muted); }
+    .dev dd { overflow-wrap: anywhere; font-family: 'Geist Mono', monospace; }
+    table.fw { width: 100%; border-collapse: collapse; font-size: .78rem; margin-top: .5rem; }
+    .fw th { text-align: left; font: 500 .62rem 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: .4rem .5rem; border-bottom: 1px solid rgba(234,234,236,.14); }
+    .fw td { padding: .4rem .5rem; border-bottom: 1px solid rgba(234,234,236,.06); overflow-wrap: anywhere; }
+    .fw td.mono { white-space: nowrap; }
+    .note { color: var(--muted); font-size: .75rem; margin-top: .6rem; line-height: 1.5; }
   </style>
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow"><a href="/">← Панель</a> · Схема сети · <span id="updated">загрузка…</span></p>
-    <h1>Как трафик доходит до сервера ProDesk</h1>
+    <p class="eyebrow"><a href="/">← Панель</a> · Сеть · <span id="updated">загрузка…</span></p>
+    <h1>Кто сейчас в домашней сети</h1>
+
+    <section id="lan" aria-live="polite">
+      <div class="lan-head">
+        <button type="button" class="btn" id="lan-scan">Сканировать</button>
+        <p class="lan-meta" id="lan-meta">загрузка…</p>
+      </div>
+      <ul class="tree" id="lan-tree"></ul>
+      <div id="lan-fw"></div>
+      <p class="note">Роутер не спрашиваем: сервер раз в 5 минут опрашивает все адреса подсети. Имена — из mDNS, NetBIOS и UPnP самих устройств,
+        производитель — по MAC. «Случайный MAC» — телефон или ноутбук скрывает настоящий адрес. Нажмите на карточку — подробности.</p>
+    </section>
+
+    <h2>Как трафик доходит до сервера ProDesk</h2>
 
     <div class="scroll">
     <svg viewBox="0 0 1000 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="network-title network-desc">
@@ -213,7 +281,8 @@
       const r = await fetch("/api/metrics", { cache: "no-store" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const m = await r.json(), ins = m.insights || {};
-      const a = m.amnezia || {}, sp = (m.speedtest || {}).last_ok, net = m.network || {};
+      const a = m.amnezia || {}; vpnPeers = a.peers || [];
+      const sp = (m.speedtest || {}).last_ok, net = m.network || {};
       const vpnOk = a.available && a.status === "running";
       dot("vpn", vpnOk ? "ok" : "bad", "VPN: " + (a.status || "нет данных") + " · порт " + (a.port || "?"));
       $("vpn-peers").textContent = vpnOk ? `клиентов онлайн: ${a.online_count} из ${a.count}` : "VPN не работает";
@@ -242,6 +311,72 @@
     }
   }
   tick(); setInterval(tick, 15000);
+
+  // ---------- Устройства домашней сети (/api/lan) ----------
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ago = (ts) => { const s = Date.now() / 1000 - ts; return s < 3600 ? Math.max(1, Math.round(s / 60)) + " мин назад" : s < 86400 ? Math.round(s / 3600) + " ч назад" : Math.round(s / 86400) + " дн назад"; };
+  const when = (ts) => new Date(ts * 1000).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const GROUPS = [["computer", "Компьютеры"], ["phone", "Телефоны"], ["tv", "Телевизоры"], ["speaker", "Колонки"],
+    ["printer", "Принтеры"], ["iot", "Умный дом"], ["unknown", "Не опознаны"]];
+  let vpnPeers = [];
+
+  function card(d, extra = "") {
+    const isNew = Date.now() / 1000 - d.first_seen < 86400 && d.first_seen - (lanSince || 0) > 3600 && d.kind !== "server";
+    const vendor = d.vendor === "случайный MAC" ? "" : d.vendor;
+    const title = d.name || d.model || vendor || d.kind_label;
+    const sub = [d.ip, d.name ? (d.model || d.vendor) : (d.model ? d.vendor : "")].filter(Boolean).join(" · ");
+    const rows = [["IP", d.ip], ["MAC", d.mac], ["Производитель", d.vendor], ["Модель", d.model], ["mDNS", d.mdns],
+      ["NetBIOS", d.netbios], ["Впервые", when(d.first_seen)], ["Последний раз", d.online ? "сейчас в сети" : ago(d.last_seen)]];
+    return `<details class="dev${d.kind === "router" || d.kind === "server" ? " dev--key" : ""}${d.online ? "" : " dev--off"}">
+      <summary><div class="dev__top"><span class="dev__kind">${esc(d.kind_label)}</span>${isNew ? '<span class="dev__new" title="Появилось за последние сутки">НОВОЕ</span>' : ""}</div>
+      <div class="dev__name">${esc(title)}</div><div class="dev__sub mono">${esc(sub)}${d.online ? "" : " · был " + ago(d.last_seen)}</div>
+      ${d.services.length ? `<div class="chips">${d.services.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}${extra}</summary>
+      <dl>${rows.filter((r) => r[1]).map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`;
+  }
+  const group = (label, items, tag = "li") => `<${tag}><div class="group-label">${esc(label)} · ${items.length}</div><div class="cards">${items.join("")}</div></${tag}>`;
+  let lanSince = 0;
+
+  function renderLan(l) {
+    lanSince = l.since || 0;
+    const devs = l.devices || [], on = devs.filter((d) => d.online), off = devs.filter((d) => !d.online);
+    const btn = $("lan-scan");
+    btn.disabled = l.running; btn.textContent = l.running ? "Сканирую…" : "Сканировать";
+    $("lan-meta").innerHTML = l.error ? "Ошибка скана: " + esc(l.error) : l.scanned_at
+      ? `<b>${on.length}</b> в сети · подсеть <span class="mono">${esc(l.subnet)}</span> · скан ${new Date(l.scanned_at * 1000).toLocaleTimeString("ru")} (${l.duration} с)`
+      : "первый скан идёт…";
+    const router = on.find((d) => d.kind === "router"), server = devs.find((d) => d.kind === "server");
+    const rt = l.router || {}, fw = rt.forwards || [];
+    let branches = "";
+    if (server) {
+      const vpn = vpnPeers.filter((p) => p.online).map((p) => `<div class="dev"><div class="dev__top"><span class="dev__kind">VPN</span></div>
+        <div class="dev__name">${esc(p.name)}</div><div class="dev__sub mono">${esc((p.ip || "").split("/")[0])}${p.endpoint ? " · из " + esc(p.endpoint.split(":")[0]) : ""}</div></div>`);
+      branches += `<li><div class="cards">${card(server)}</div>${vpn.length ? `<ul>${group("Через VPN на сервер", vpn)}</ul>` : ""}</li>`;
+    }
+    let groups = "";
+    for (const [k, label] of GROUPS) {
+      const items = on.filter((d) => d.kind === k);
+      if (items.length) groups += group(label, items.map((d) => card(d)), "div");
+    }
+    if (groups) branches += `<li><div class="groups">${groups}</div></li>`;
+    if (off.length) branches += group("Не в сети · видели за 30 дней", off.map((d) => card(d)));
+    const routerCard = router ? card(router, rt.external_ip ? `<div class="dev__sub mono" style="margin-top:.3rem">внешний IP ${esc(rt.external_ip)}</div>` : "")
+      : `<div class="dev dev--key"><div class="dev__name">Роутер</div><div class="dev__sub mono">${esc(l.gateway || "")}</div></div>`;
+    $("lan-tree").innerHTML = l.scanned_at ? `<li><div class="group-label">Интернет</div><ul><li><div class="cards">${routerCard}</div><ul>${branches}</ul></li></ul></li>` : "";
+    const name = (ip) => { const d = devs.find((x) => x.ip === ip); return d ? (d.name || d.vendor || d.kind_label) : ""; };
+    $("lan-fw").innerHTML = fw.length ? `<h2 style="font-size:1.15rem;margin-top:2rem">Открыто в интернет через роутер (UPnP) · ${fw.length}</h2>
+      <table class="fw"><thead><tr><th>Снаружи</th><th>Куда</th><th>Кто открыл</th></tr></thead><tbody>${fw.map((f) =>
+        `<tr><td class="mono">${esc(f.port)}/${esc(f.proto)}</td><td>${esc(name(f.to))} <span class="mono" style="color:var(--muted)">${esc(f.to)}:${esc(f.to_port)}</span></td><td>${esc(f.what.replace("&gt;", ">"))}</td></tr>`).join("")}</tbody></table>
+      <p class="note">Эти порты программы открыли сами через UPnP — к ним можно подключиться из интернета. Незнакомое — повод проверить устройство или выключить UPnP в роутере.</p>` : "";
+  }
+  async function lanTick() {
+    try { const r = await fetch("/api/lan", { cache: "no-store" }); if (r.ok) renderLan(await r.json()); } catch (e) {}
+  }
+  $("lan-scan").addEventListener("click", async () => {
+    $("lan-scan").disabled = true; $("lan-scan").textContent = "Сканирую…";
+    await fetch("/api/lan/scan", { method: "POST", headers: { "X-Requested-With": "server-monitor" } }).catch(() => {});
+    const poll = setInterval(async () => { await lanTick(); if (!$("lan-scan").disabled) clearInterval(poll); }, 3000);
+  });
+  lanTick(); setInterval(lanTick, 30000);
   </script>
 </body>
 </html>

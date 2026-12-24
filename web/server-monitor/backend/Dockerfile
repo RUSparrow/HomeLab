@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     systemd \
     docker.io \
+    ieee-data \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt .

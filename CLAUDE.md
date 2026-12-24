@@ -27,7 +27,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | Папка | Что там | Где смотреть |
 |---|---|---|
 | `web/gateway` | nginx: все сайты на портах 8080–8092 по HTTPS (Let's Encrypt, имя в `tls.conf`, продление — `homelab-cert.timer`); Grafana через `/grafana/` | `nginx.conf`, `tls.conf` |
-| `web/server-monitor` | панель :8080 (FastAPI + JS), спидтест, экспорт в Prometheus | `backend/app/*.py`, `frontend/js/app.js` |
+| `web/server-monitor` | панель :8080 (FastAPI + JS), спидтест, экспорт в Prometheus; вкладка «Сеть» — устройства домашней сети без входа в роутер (ARP хоста, mDNS/NetBIOS/UPnP, порты, проброшенные порты роутера; `lan.py`) | `backend/app/*.py`, `frontend/js/app.js` |
 | `web/business-card` | визитка :8081 (данные в `profile.json`, не в git) | |
 | `web/pricefinder` | поисковик цен :8082, API на 172.30.0.1:8003, база PostgreSQL на хосте | `bot.py`, `stores.py`, `api/main.py` |
 | `web/graph` | 3D-граф проекта :8083 | |
