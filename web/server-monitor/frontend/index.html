@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/css/style.css?v=39">
+  <link rel="stylesheet" href="/static/css/style.css?v=40">
 </head>
 <body class="is-loading">
   <div class="dashboard" id="dashboard">
@@ -20,7 +20,7 @@
       </div>
       <div class="header__right">
         <nav class="lab-nav" aria-label="Сайты HomeLab">
-          <a data-port="8080" aria-current="page">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8091">Печать</a><a data-port="8092">Торренты</a><a data-port="8095">Проверка</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a><a data-port="8080" data-path="/grafana/">Grafana</a>
+          <a data-port="8080" aria-current="page">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8091">Печать</a><a data-port="8092">Торренты</a><a data-port="8095">Проверка</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a>
         </nav>
         <button class="btn btn--primary" id="update-project" type="button" title="git pull и пересборка панели">Обновить проект</button>
         <div class="conn" id="conn" role="status" aria-live="polite">
@@ -92,6 +92,15 @@
       </div>
     </section>
 
+    <section class="section" aria-labelledby="visits-title">
+      <div class="section__head">
+        <h2 class="section__title" id="visits-title">Посещения и защита · 24 ч</h2>
+      </div>
+      <div class="details-grid visits" id="visits">
+        <article class="dcard"><p class="muted">Загрузка…</p></article>
+      </div>
+    </section>
+
     <section class="section" aria-labelledby="disk-title">
       <h2 class="section__title" id="disk-title">Хранилище</h2>
       <div class="cards cards--disks" id="disks">
@@ -99,7 +108,7 @@
       </div>
     </section>
 
-    <section class="section panel" aria-labelledby="charts-title">
+    <section class="section panel charts" id="charts" aria-labelledby="charts-title">
       <div class="panel__head">
         <h2 class="section__title" id="charts-title">Графики</h2>
         <div class="charts-tools">
@@ -110,10 +119,13 @@
             <button type="button" class="range__btn" data-dash="logs" role="tab">Логи</button>
           </div>
           <a class="charts-open" id="charts-open" target="_blank" rel="noopener">Открыть в Grafana</a>
+          <button type="button" class="icon-btn icon-btn--details" id="charts-toggle" aria-expanded="false" aria-controls="charts-frame" title="Показать графики">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
         </div>
       </div>
-      <div class="charts-frame" id="charts-frame">
-        <p class="charts-placeholder" id="charts-placeholder">Графики загрузятся, когда вы до них прокрутите…</p>
+      <div class="charts-frame" id="charts-frame" hidden>
+        <p class="charts-placeholder" id="charts-placeholder">Загрузка графиков…</p>
       </div>
     </section>
 
@@ -136,6 +148,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/js/app.js?v=40"></script>
+  <script src="/static/js/app.js?v=41"></script>
 </body>
 </html>

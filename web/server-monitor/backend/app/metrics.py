@@ -486,6 +486,10 @@ def get_docker_containers() -> dict:
             "ports": ", ".join(ports),
             "link_url": link_member.get("link_url", ""),
             "link_label": link_member.get("link_label", ""),
+            # Все ссылки стека (у cargo — три сайта), первая — основная.
+            "links": [{"url": c["link_url"], "label": c["link_label"]}
+                      for c in sorted(members, key=lambda c: c is not link_member)
+                      if c["link_url"] or c["link_label"]],
             "description": description,
         })
 

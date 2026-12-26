@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import exporter, history, insights, lan, speedtest
+from app import exporter, history, insights, lan, speedtest, visits
 from app.metrics import collect_all, get_docker_containers
 
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parent.parent.parent / "frontend"))
@@ -122,6 +122,12 @@ def lan_scan():
         return {"started": False, "detail": "Скан уже идёт"}
     threading.Thread(target=lan.scan, daemon=True).start()
     return {"started": True}
+
+
+@app.get("/api/visits")
+def visits_status():
+    """Посетители сайтов за сутки и баны fail2ban (блок под «Системой»)."""
+    return {"visits": visits.visits(), "fail2ban": visits.fail2ban()}
 
 
 @app.get("/api/history")

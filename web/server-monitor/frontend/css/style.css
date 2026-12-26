@@ -582,3 +582,24 @@ button { font: inherit; color: inherit; }
 #card-inet .card__meta { flex: 1; }
 .btn--small { align-self: flex-start; margin-top: 10px; height: 30px; padding: 0 12px; font-size: 0.78rem; }
 .card__meta .is-bad { color: var(--red-text); }
+
+/* ---------- Ссылки стека, сворачиваемые графики ---------- */
+.links { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.charts .panel__head { margin-bottom: 0; }
+.charts #charts-title { cursor: pointer; }
+.charts.is-open .icon-btn--details svg { transform: rotate(180deg); }
+.charts:not(.is-open) :is(#chart-tabs, #charts-open) { display: none; }
+
+/* ---------- Посещения и защита ---------- */
+.visits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.site-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.site-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
+.site-chip b { color: var(--accent); font-weight: 600; }
+.site-chip i { font-style: normal; color: var(--text-faint); font-size: 0.74rem; }
+.vlist { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; margin-top: 10px; }
+.vrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.84rem; }
+.vrow b { font-weight: 600; }
+.vrow small { display: block; color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
+.vrow code { font-family: var(--mono); font-size: 0.8rem; cursor: copy; }
+.vrow .mono { font-family: var(--mono); }
+.dcard__head--sub { margin: 16px 0 0; }

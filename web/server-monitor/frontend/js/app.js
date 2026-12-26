@@ -412,16 +412,19 @@ function renderInsightCard(insight) {
     </article>`;
 }
 
-function renderLink(s) {
-  if (s.link_url) {
-    const url = localizeUrl(s.link_url);
-    const label = s.link_label === s.link_url ? url.replace(/^https?:\/\//, "") : s.link_label;
+function renderOneLink(rawUrl, rawLabel) {
+  if (rawUrl) {
+    const url = localizeUrl(rawUrl);
+    const label = rawLabel === rawUrl ? url.replace(/^https?:\/\//, "") : rawLabel;
     return `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   }
-  if (s.link_label) {
-    return `<code class="link" data-copy="${esc(s.link_label)}" title="Нажмите, чтобы скопировать">${esc(s.link_label)}</code>`;
-  }
-  return '<span class="muted">—</span>';
+  return `<code class="link" data-copy="${esc(rawLabel)}" title="Нажмите, чтобы скопировать">${esc(rawLabel)}</code>`;
+}
+
+function renderLink(s) {
+  const links = s.links?.length ? s.links : (s.link_url || s.link_label ? [{ url: s.link_url, label: s.link_label }] : []);
+  if (!links.length) return '<span class="muted">—</span>';
+  return `<div class="links">${links.map((l) => renderOneLink(l.url, l.label)).join("")}</div>`;
 }
 
 function renderPorts(ports) {
@@ -1004,6 +1007,7 @@ function setupCharts() {
     if (saved && DASHBOARDS[saved]) charts.dash = saved;
   } catch { /* не критично */ }
 
+  const section = document.getElementById("charts");
   const tabs = document.querySelectorAll("#chart-tabs [data-dash]");
   const markTabs = () => tabs.forEach((b) => {
     const active = b.dataset.dash === charts.dash;
@@ -1013,22 +1017,24 @@ function setupCharts() {
   tabs.forEach((btn) => btn.addEventListener("click", () => {
     charts.dash = btn.dataset.dash;
     try { localStorage.setItem("sm-dash", charts.dash); } catch { /* не критично */ }
-    charts.loaded = true;
     markTabs();
-    renderCharts();
+    if (!section.classList.contains("is-open")) setOpen(true); else renderCharts();
   }));
   markTabs();
 
-  // Grafana тяжёлая — грузим её, только когда раздел появился на экране.
-  const io = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) {
-      charts.loaded = true;
-      renderCharts();
-      io.disconnect();
-    }
-  }, { rootMargin: "300px" });
-  io.observe(frame);
-  renderCharts();
+  // Раздел свёрнут по умолчанию: Grafana тяжёлая и грузится только по стрелке.
+  const toggle = document.getElementById("charts-toggle");
+  const setOpen = (open) => {
+    section.classList.toggle("is-open", open);
+    frame.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.title = open ? "Скрыть графики" : "Показать графики";
+    if (open) charts.loaded = true;
+    renderCharts();
+  };
+  toggle.addEventListener("click", () => setOpen(frame.hidden));
+  document.getElementById("charts-title").addEventListener("click", () => setOpen(frame.hidden));
+  setOpen(false);
 
   // Переключатель периода наверху страницы действует и на графики.
   document.querySelectorAll(".range__btn[data-range]").forEach((b) =>
@@ -1036,3 +1042,70 @@ function setupCharts() {
 }
 
 setupCharts();
+
+
+/* ---------- Посещения сайтов и fail2ban за сутки ---------- */
+
+const count = (n, one, few, many) => `${n} ${plural(n, [one, few, many])}`;
+
+function renderVisitors(v) {
+  if (!v?.available) return `<article class="dcard"><p class="muted">Журнал шлюза недоступен: ${esc(v?.error || "нет данных")}</p></article>`;
+  const sites = v.sites.map((s) => `<span class="site-chip">${esc(s.name)} <b>${s.views}</b><i>${s.visitors} чел.</i></span>`).join("");
+  const rows = v.people.map((p) => `
+    <div class="vrow">
+      <div><b>${esc(p.name || p.device)}</b><small>${esc(p.where)} · <code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></small></div>
+      <div class="vrow__sites">${esc(p.sites.join(", ") || "—")}<small>${count(p.views, "страница", "страницы", "страниц")} · ${esc(fmtAgo(p.last))}</small></div>
+    </div>`).join("");
+  return `
+    <article class="dcard">
+      <div class="dcard__head">
+        <div class="dcard__title"><span>Посетители</span></div>
+        <span class="dcard__sub">${count(v.visitors, "устройство", "устройства", "устройств")} · ${count(v.views, "страница", "страницы", "страниц")}</span>
+      </div>
+      ${sites ? `<div class="site-chips">${sites}</div>` : ""}
+      <div class="vlist">${rows || '<p class="muted">За сутки никто не заходил</p>'}</div>
+    </article>`;
+}
+
+function renderGuard(f, bots) {
+  const f2b = f?.available ? `
+      <dl class="kv">
+        <dt>Сейчас в бане</dt><dd><b>${f.banned_now}</b></dd>
+        <dt>Банов за сутки</dt><dd>${f.bans_24h} · ${count(f.ips_24h, "адрес", "адреса", "адресов")}</dd>
+      </dl>
+      <div class="vlist">${f.list.map((b) => `
+        <div class="vrow">
+          <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code><small>${esc(b.jail)}${b.count > 1 ? ` · банов: ${b.count}` : ""}</small></div>
+          <div>${b.active ? '<span class="badge badge--bad">в бане</span>' : '<span class="badge badge--off">отпущен</span>'}<small>${esc(fmtAgo(b.time))}</small></div>
+        </div>`).join("") || '<p class="muted">За сутки никого</p>'}</div>`
+    : `<p class="muted">База fail2ban недоступна: ${esc(f?.error || "нет данных")}</p>`;
+  const b = bots?.top?.length ? `
+      <div class="dcard__head dcard__head--sub"><div class="dcard__title"><span>Боты и сканеры у сайтов</span></div>
+        <span class="dcard__sub">${count(bots.requests, "запрос", "запроса", "запросов")} с ${count(bots.ips, "адреса", "адресов", "адресов")}</span></div>
+      <div class="vlist">${bots.top.map((x) => `
+        <div class="vrow">
+          <div><code data-copy="${esc(x.ip)}">${esc(x.ip)}</code><small>${count(x.requests, "запрос", "запроса", "запросов")}</small></div>
+          <div><small class="mono">${esc(x.path || "—")}</small><small>${esc(fmtAgo(x.last))}</small></div>
+        </div>`).join("")}</div>` : "";
+  return `
+    <article class="dcard">
+      <div class="dcard__head"><div class="dcard__title"><span>Fail2ban · SSH</span></div></div>
+      ${f2b}${b}
+    </article>`;
+}
+
+async function loadVisits() {
+  const box = document.getElementById("visits");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/visits", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    patch(box, renderVisitors(data.visits) + renderGuard(data.fail2ban, data.visits?.bots));
+  } catch (err) {
+    patch(box, `<article class="dcard"><p class="muted">Нет данных: ${esc(err.message)}</p></article>`);
+  }
+}
+
+loadVisits();
+setInterval(() => { if (!document.hidden) loadVisits(); }, 60000);

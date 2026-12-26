@@ -25,6 +25,7 @@ DOCKER_DESCRIPTIONS = {
     "aperisolve-redis": "AperiSolve: очередь задач",
     "alloy": "Сбор логов и телеметрии",
     "autodealfinder": "Выгодные авто с ss.com → Telegram",
+    "cargo": "Сайты грузоперевозок (:8085–8087) в интернет через Tailscale Funnel",
     "isponsorblocktv": "Пропуск рекламы YouTube на ТВ Samsung",
     "amnezia-awg2": "VPN-сервер Amnezia",
     "clamav": "Антивирусная проверка файлов",
@@ -71,10 +72,29 @@ HOST_NETWORK_PORTS = {
 
 # Явные ссылки для сервисов, у которых их нельзя надёжно угадать по портам.
 # {ip} заменяется на SERVER_IP. Пустая строка — ссылки нет, только подпись.
+# Сайты за шлюзом — по HTTPS на его портах (на голый HTTP порт с TLS не отвечает).
+TS_NET = "tail360cae.ts.net"
 LINK_OVERRIDES = {
     "plex": ("http://{ip}:32400/web", None),
-    "server-monitor": ("http://{ip}:8080", None),
-    "languagetool": ("http://{ip}:8084", None),
+    "server-monitor": ("https://{ip}:8080", None),
+    "grafana": ("https://{ip}:8080/grafana/", None),
+    "languagetool": ("https://{ip}:8084", None),
+    "pricefinder-api": ("https://{ip}:8082", None),
+    "files-browser": ("https://{ip}:8088", None),
+    "aperisolve-web": ("https://{ip}:8089", None),
+    "print-api": ("https://{ip}:8091", None),
+    "qbittorrent": ("https://{ip}:8092", None),
+    "filecheck-api": ("https://{ip}:8095", None),
+    "matchbox": ("https://{ip}:8096", None),
+    "homeassistant": ("http://{ip}:8123", None),
+    "websites": ("https://{ip}:8080", None),
+    # Наружу через Tailscale Funnel
+    "ts-line": (f"https://line.{TS_NET}", None),
+    "ts-furgon": (f"https://furgon.{TS_NET}", None),
+    "ts-tent": (f"https://tent.{TS_NET}", None),
+    "ts-matchbox": (f"https://matchbox.{TS_NET}", None),
+    # Группа простая, бот в ней не админ — приглашение не создать, ведём в чат бота.
+    "autodealfinder": ("https://t.me/AutoDealFinderBot", None),
     "minecraft": ("", GAME_SERVER_ADDRESS),
     "duckdns": ("", DUCKDNS_DOMAIN),
 }

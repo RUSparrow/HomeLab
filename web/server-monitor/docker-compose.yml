@@ -22,6 +22,7 @@ services:
       - /run/baitguard:/data/baitguard:ro   # сводка службы Baitguard (security/baitguard)
       - ../../vpn/duckdns/config:/data/duckdns:ro
       - ../../tools/syncthing/data/config:/data/syncthing:ro
+      - /var/lib/fail2ban:/data/fail2ban:ro   # база банов fail2ban (хост)
     pid: host
     restart: unless-stopped
     networks:
