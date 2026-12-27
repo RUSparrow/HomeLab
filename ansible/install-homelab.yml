@@ -258,6 +258,22 @@
           ansible.builtin.systemd: { name: clamav-nightly.timer, enabled: true, state: started, daemon_reload: true }
 
     # ------------------------------------------------------------------
+    - name: PowerShell и Pester — тесты Baitguard для Windows (security/baitguard/windows/tests)
+      tags: [baitguard]
+      block:
+        - name: PowerShell (snap)
+          ansible.builtin.command: snap install powershell --classic
+          args: { creates: /snap/bin/pwsh }
+
+        - name: Pester для sparrow
+          become_user: "{{ homelab_user }}"
+          ansible.builtin.command: >-
+            /snap/bin/pwsh -NoProfile -Command "if (-not (Get-Module Pester -ListAvailable | ? Version -ge 5.5)) {
+            Set-PSRepository PSGallery -InstallationPolicy Trusted; Install-Module Pester -Scope CurrentUser -MinimumVersion 5.5 -Force; 'installed' }"
+          register: pester
+          changed_when: "'installed' in pester.stdout"
+
+    # ------------------------------------------------------------------
     - name: Baitguard — приманки для программ-воров (служба root)
       tags: [baitguard]
       block:
