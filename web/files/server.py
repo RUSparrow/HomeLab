@@ -190,7 +190,7 @@ def page(title, path, body, snap, folder=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c'/%3E%3Cpath d='M7 10h7l2 2h9v11H7z' fill='none' stroke='%23fbb26a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=11">
+<link rel="stylesheet" href="/static/style.css?v=12">
 </head><body{f' data-folder="{e(folder)}"' if folder is not None else ""}>
 <div class="lab-bar">
   <a class="lab-bar__brand" data-port="8080"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1c1d21"/><path d="M7 10h7l2 2h9v11H7z" fill="none" stroke="#fbb26a" stroke-width="2" stroke-linejoin="round"/></svg>HomeLab</a>
@@ -204,7 +204,7 @@ def page(title, path, body, snap, folder=None):
 <main>{body}</main>
 <p class="note">Показано то, что не скрыто .gitignore: секретов (.env), данных сервисов и .git здесь нет и изменить их отсюда нельзя. Удалённое хранится в корзине {TRASH_DAYS} дней, из «Plex» — {MEDIA_TRASH_DAYS} день.</p>
 <script>document.querySelectorAll(".lab-bar [data-port]:not([aria-current])").forEach((a) => {{ a.href = `${{location.protocol}}//${{location.hostname}}:${{a.dataset.port}}${{a.dataset.path || "/"}}`; }});</script>
-<script src="/static/app.js?v=4"></script>
+<script src="/static/app.js?v=5"></script>
 </body></html>"""
 
 
@@ -255,6 +255,7 @@ def dir_body(snap, folder, trash_count):
         up = f'<a class="btn" href="{"/browse/" + quote(parent) if parent else "/"}" data-drop="{e(parent)}">↑ Наверх</a>'
     on = ftp and ftp.info()["on"]
     trash = "" if ftp is None else f'<button type="button" class="btn btn--ghost" id="ftp-btn"><i class="dot{" dot--on" if on else ""}"></i>FTP {"вкл" if on else "выкл"}</button>'
+    trash = '<button type="button" class="btn btn--ghost" id="sync-btn">Syncthing</button>' + trash
     trash += f'<a class="btn btn--ghost" href="/trash">Корзина{f" ({trash_count})" if trash_count else ""}</a>'
     head = "".join(f'<th class="{c}"><button type="button" data-sort="{k}">{t}<i></i></button></th>'
                    for k, t, c in (("name", "Имя", ""), ("type", "Тип", "type"), ("size", "Размер", "num"), ("mtime", "Изменён", "num")))
