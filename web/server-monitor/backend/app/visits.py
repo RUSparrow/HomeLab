@@ -66,7 +66,7 @@ def visits() -> dict:
     net = lan.status()
     names = {d["ip"]: d.get("name") for d in net.get("devices", []) if d.get("name")}
     own_ip = (net.get("router") or {}).get("external_ip")  # сам сервер по внешнему адресу
-    assets = set()
+    assets = defaultdict(set)
     people = {}
     bots = defaultdict(lambda: {"requests": 0, "last": 0, "path": ""})
     site_views = defaultdict(int)
@@ -91,14 +91,15 @@ def visits() -> dict:
             continue
         key = (ip, ua)
         if ASSET.search(path):
-            assets.add(key)  # настоящий браузер подгружает стили и скрипты, сканер — нет
+            assets[key].add(when)  # настоящий браузер подгружает стили и скрипты, сканер — нет
             continue
         if method != "GET" or int(status) >= 400:
             continue
         site = _site(port, path)
         p = people.setdefault(key, {"ip": ip, "where": where, "device": _device(ua), "name": names.get(ip, ""),
-                                    "views": 0, "last": 0, "sites": defaultdict(int)})
+                                    "views": 0, "last": 0, "times": set(), "sites": defaultdict(int)})
         p["views"] += 1
+        p["times"].add(when)
         p["last"] = max(p["last"], when)
         if site:
             p["sites"][site] += 1
@@ -109,8 +110,10 @@ def visits() -> dict:
     for ip, _ in people:
         uas[ip] += 1
     for key, p in list(people.items()):
+        # браузер грузит стили и скрипты сразу вместе со страницей, а не через часы
+        loaded = any(t + d in assets[key] for t in p.pop("times") for d in range(-5, 31))
         # сканер: без стилей/скриптов или меняет «браузер» на каждом запросе
-        if p["where"] == "интернет" and (key not in assets or uas[p["ip"]] >= 3):
+        if p["where"] == "интернет" and (not loaded or uas[p["ip"]] >= 3):
             b = bots[p["ip"]]
             b["requests"] += p["views"]
             b["last"] = max(b["last"], p["last"])
