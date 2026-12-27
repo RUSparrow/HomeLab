@@ -369,7 +369,7 @@
             path: "{{ media_path }}/.transfer"
             state: directory
             owner: "{{ homelab_user }}"
-            mode: "0700"
+            mode: "2700"           # 2 — группа plex, как у всей медиатеки
 
         - name: Данные AutoDealFinder (контейнер пишет от пользователя nobody)
           ansible.builtin.file:
