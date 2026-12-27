@@ -362,12 +362,16 @@
   const ftpBtn = $("#ftp-btn");
   async function ftpDialog() {
     const info = await fetch("/api/ftp").then((r) => r.json());
-    const url = `ftp://${info.user}:${info.password}@${info.host}:${info.port}/`;
+    const login = `${info.user}:${info.password}@${info.host}:${info.port}`;
+    const url = `ftp://${login}/`;
     const field = (label, value) => `<label class="ftp__row"><span>${label}</span><input class="modal__input ftp__input" value="${esc(value)}" readonly>
       <button type="button" class="btn btn--small" data-copy="${esc(value)}">Копировать</button></label>`;
     const extra = info.on
       ? `<div class="ftp">${field("Сервер", info.host)}${field("Порт", info.port)}${field("Логин", info.user)}${field("Пароль", info.password)}
-         <button type="button" class="btn ftp__all" data-copy="${esc(url)}">Скопировать ссылку для входа</button></div>`
+         <button type="button" class="btn ftp__all" data-copy="${esc(url)}">Скопировать ссылку для входа</button>
+         <div class="ftp__open"><a class="btn btn--accent" href="${esc(`homelab:filezilla/${login}`)}">Открыть в FileZilla</a>
+         <a class="btn btn--accent" href="${esc(`winscp-ftp://${login}/`)}">Открыть в WinSCP</a></div>
+         <small class="ftp__hint">Для FileZilla на ПК один раз запустите tools/pc-links/install.ps1</small></div>`
       : "";
     const text = info.on
       ? "Включён. Видна папка HomeLab без скрытого .gitignore, удалённое уходит в корзину. Пароль новый при каждом включении."
@@ -389,6 +393,20 @@
     } catch (err) { toast(err.message, "error"); }
   }
   ftpBtn?.addEventListener("click", ftpDialog);
+
+  // ---------- Syncthing на этом ПК ----------
+  // Сайт не видит состояние Syncthing на компьютере: ссылку homelab: выполняет tools/pc-links, он же показывает результат
+  $("#sync-btn")?.addEventListener("click", () => {
+    dialog({
+      title: "Syncthing на этом ПК",
+      text: "Пауза останавливает синхронизацию папки HomeLab на компьютере, с которого открыт сайт. Сервер продолжает работать. Результат покажет окно Windows.",
+      extra: `<div class="ftp__open"><a class="btn btn--accent" href="homelab:syncthing/on">Включить</a>
+        <a class="btn btn--danger" href="homelab:syncthing/off">Пауза</a></div>
+        <small class="ftp__hint">Ничего не происходит? На этом ПК один раз запустите tools/pc-links/install.ps1</small>`,
+      okText: "Закрыть",
+    });
+    $("[data-cancel]", dialog.current).hidden = true;
+  });
 
   // ---------- корзина ----------
   const trash = $("#trash");

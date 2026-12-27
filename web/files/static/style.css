@@ -122,6 +122,10 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
 .ftp__row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; }
 .ftp__input { padding: 6px 10px; font-family: "IBM Plex Mono", monospace; font-size: 0.85rem; }
 .ftp__all { justify-content: center; margin-top: 4px; }
+.ftp__open { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ftp__open .btn { justify-content: center; }
+.ftp__hint { display: block; margin-top: 8px; color: var(--faint); font-size: 0.78rem; }
+.btn[hidden] { display: none; }
 
 /* ---------- уведомления и зона загрузки ---------- */
 .toasts { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
@@ -144,6 +148,7 @@ tr.row:hover .dots, tr.row.is-sel .dots, .dots:focus-visible { opacity: 1; }
   .bar .btn { justify-content: center; padding-left: 6px; padding-right: 6px; }
   .bar > a.btn:not(.btn--ghost) { grid-column: 1 / -1; }
   .bar .btn--ghost { grid-column: 1 / -1; justify-self: end; border: 0; background: none; padding: 4px 0; color: var(--muted); }
+  .bar #sync-btn { display: none; }   /* ссылки homelab: есть только на ПК */
   .bar #ftp-btn { grid-column: 1 / 2; justify-self: start; }
   .bar #ftp-btn + .btn--ghost { grid-column: 2 / -1; }
 }
