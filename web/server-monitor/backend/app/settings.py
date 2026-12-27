@@ -58,6 +58,7 @@ DOCKER_DESCRIPTIONS = {
     "ts-furgon": "Tailscale Funnel: сайт «Фургон за час» (:8086) в интернет, furgon.*.ts.net",
     "ts-tent": "Tailscale Funnel: сайт «Тент Б» (:8087) в интернет, tent.*.ts.net",
     "matchbox": "Мэтчбокс (:8096): виш-лист фильмов и сериалов, свайпы вместе",
+    "transfer": "Передача файлов (:8097): по ссылке через сервер или напрямую между устройствами",
     "ts-matchbox": "Tailscale Funnel: Мэтчбокс (:8096) в интернет, matchbox.*.ts.net",
     "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
@@ -86,6 +87,7 @@ LINK_OVERRIDES = {
     "qbittorrent": ("https://{ip}:8092", None),
     "filecheck-api": ("https://{ip}:8095", None),
     "matchbox": ("https://{ip}:8096", None),
+    "transfer": ("https://{ip}:8097", None),
     "homeassistant": ("http://{ip}:8123", None),
     "websites": ("https://{ip}:8080", None),
     # Наружу через Tailscale Funnel

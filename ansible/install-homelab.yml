@@ -364,6 +364,13 @@
             - { path: security/filecheck/data }                           # FileCheck: контейнеры пишут от uid 1000
             - { path: web/matchbox/data/app, owner: "10096" }             # Мэтчбокс: пользователь matchbox в контейнере
 
+        - name: Папка сайта «Передача файлов» на дисках медиатеки (контейнер пишет от uid 1000)
+          ansible.builtin.file:
+            path: "{{ media_path }}/.transfer"
+            state: directory
+            owner: "{{ homelab_user }}"
+            mode: "0700"
+
         - name: Данные AutoDealFinder (контейнер пишет от пользователя nobody)
           ansible.builtin.file:
             path: "{{ homelab_path }}/tools/autodealfinder/data"

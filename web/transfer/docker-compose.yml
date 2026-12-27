@@ -1,0 +1,31 @@
+name: transfer
+
+# Передача файлов (:8097, короткий адрес /send): по ссылке через сервер или напрямую между браузерами.
+# Файлы — на дисках медиатеки (/mnt/media/.transfer), удаляются сами по сроку хранения.
+services:
+  transfer:
+    build: .
+    container_name: transfer
+    environment:
+      - MAX_FILE_GB=20
+      - MAX_TOTAL_GB=50
+    volumes:
+      - /mnt/media/.transfer:/data
+      - ./web:/web:ro            # страница: правки видны без пересборки
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3))['ok']"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+# Своей сети не заводим: шлюз уже подключён к сети Server Monitor
+networks:
+  default:
+    external: true
+    name: server-monitor_default

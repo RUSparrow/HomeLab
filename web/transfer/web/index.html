@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e0e11">
+  <meta name="description" content="Передача файлов по ссылке: через сервер или напрямую между устройствами">
+  <title>Передача файлов</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2317181c'/%3E%3Cpath d='M4 9h13l-3.5-3.5' fill='none' stroke='%23eaeaec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 15H7l3.5 3.5' fill='none' stroke='%23fbb26a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="bar">
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5"/><path class="hl" d="M20 15H7l3.5 3.5"/></svg>
+        <span>Передача файлов</span>
+      </a>
+      <nav class="lab-nav" aria-label="Сайты HomeLab" hidden><a data-port="8080">Панель</a><a data-port="8082">Цены</a><a data-port="8084">Текст</a><a data-port="8088">Файлы</a><a data-port="8097" href="/" aria-current="page">Передача</a><a data-port="8091">Печать</a><a data-port="8092">Торренты</a><a data-port="8095">Проверка</a><a data-port="8089">Стего</a><a data-port="8083">Граф</a><a data-port="8080" data-path="/network.html">Сеть</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Отправка -->
+    <section id="home" hidden>
+      <form class="card upload" id="form">
+        <label class="drop" id="drop">
+          <input type="file" id="file" multiple>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <span class="drop__title">Выберите файлы или перетащите сюда</span>
+          <span class="drop__hint">Можно несколько, каждый до 20 ГБ</span>
+        </label>
+        <ul class="files" id="picked" hidden></ul>
+
+        <fieldset class="levels">
+          <legend>Как передать</legend>
+          <label class="level">
+            <input type="radio" name="mode" value="server" checked>
+            <span class="level__name">По ссылке через сервер</span>
+            <span class="level__text">Файл загрузится на сервер. Получатель скачает, когда ему удобно, а эту страницу можно закрыть</span>
+          </label>
+          <label class="level">
+            <input type="radio" name="mode" value="direct">
+            <span class="level__name">Напрямую</span>
+            <span class="level__text">Файл не сохраняется на сервере. Обе страницы должны быть открыты, пока идёт передача</span>
+          </label>
+        </fieldset>
+
+        <div class="opts" id="opts">
+          <label>Хранить
+            <select id="hours"><option value="1">1 час</option><option value="24" selected>24 часа</option><option value="72">3 дня</option><option value="168">7 дней</option></select>
+          </label>
+          <label>Пароль, если нужен
+            <input type="text" id="password" autocomplete="off" maxlength="200">
+          </label>
+        </div>
+        <button class="btn btn--primary" id="go" type="submit" disabled>Получить ссылку</button>
+        <p class="status err" id="error" role="alert" hidden></p>
+      </form>
+
+      <section class="card work" id="work" hidden>
+        <h1 id="workTitle" role="status"></h1>
+        <div class="row" id="linkRow" hidden>
+          <input type="text" class="link" id="link" readonly aria-label="Ссылка">
+          <button class="btn btn--primary" id="copy" type="button">Скопировать</button>
+        </div>
+        <div class="pbar" id="bar" hidden><span></span></div>
+        <p class="muted" id="workNote"></p>
+        <div><button class="btn" id="again" type="button">Отменить</button></div>
+      </section>
+
+      <section class="card" id="mine" hidden>
+        <h2>Мои ссылки</h2>
+        <ul class="files" id="mineList"></ul>
+      </section>
+    </section>
+
+    <!-- Получение -->
+    <section id="get" hidden>
+      <section class="card work">
+        <h1 id="getTitle" role="status">Открываю ссылку…</h1>
+        <p class="muted" id="getNote"></p>
+        <form class="row" id="unlock" hidden>
+          <input type="password" id="unlockPw" placeholder="Пароль" aria-label="Пароль" autocomplete="off" maxlength="200">
+          <button class="btn btn--primary">Открыть</button>
+        </form>
+        <ul class="files" id="getList"></ul>
+        <div class="pbar" id="getBar" hidden><span></span></div>
+        <p class="status" id="getStatus" role="status"></p>
+      </section>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

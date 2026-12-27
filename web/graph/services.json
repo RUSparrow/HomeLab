@@ -32,6 +32,7 @@
     { "id": "loki", "label": "Loki", "dir": "monitoring/loki", "about": "Хранилище логов" },
     { "id": "grafana", "label": "Grafana", "dir": "monitoring/grafana", "about": "Дашборды :3000" },
     { "id": "clamav", "label": "ClamAV", "dir": "security/clamav", "about": "Ночная проверка на вирусы" },
+    { "id": "transfer", "label": "Передача файлов", "dir": "web/transfer", "about": "Сайт :8097 (/send): файлы до 20 ГБ по ссылке через сервер или напрямую между браузерами" },
     { "id": "filecheck", "label": "Проверка файлов", "dir": "security/filecheck", "about": "Сайт :8095 (/check): загрузка, очередь, отчёт, хэши во внешних базах" },
     { "id": "filecheck-worker", "label": "Анализатор FileCheck", "dir": "security/filecheck/app", "about": "Без сети: распаковка, ClamAV, YARA, capa, подписи, строки" },
     { "id": "filecheck-explain", "label": "Пересказ FileCheck", "dir": "security/filecheck/explain", "about": "Служба на хосте: claude -p без инструментов объясняет отчёт по-русски" },
@@ -95,6 +96,7 @@
     { "from": "autodealfinder", "to": "telegram", "what": "выгодные авто" },
     { "from": "isponsorblocktv", "to": "youtube-tv", "what": "пропуск рекламы, выключение звука" },
     { "from": "duckdns", "to": "visitors", "what": "адрес домена" },
+    { "from": "gateway", "to": "transfer", "what": "загрузка и скачивание по ссылке, связь браузеров напрямую" },
     { "from": "gateway", "to": "torrent", "what": "веб-интерфейс /torrent" },
     { "from": "torrent-helper", "to": "torrent", "what": "API: настройки, приоритеты серий" },
     { "from": "torrent-helper", "to": "telegram", "what": "проверка для Plex, скачано, зависло" }
