@@ -97,11 +97,6 @@ LINK_OVERRIDES = {
     "autodealfinder": ("https://t.me/AutoDealFinderBot", None),
     "minecraft": ("", GAME_SERVER_ADDRESS),
     "duckdns": ("", DUCKDNS_DOMAIN),
-    # Своя ссылка: сам клиент AmneziaVPN на ПК её не регистрирует, это делает amnezia-open.reg
+    # Своя ссылка: сам клиент AmneziaVPN на ПК её не регистрирует, это делает vpn/amnezia/amnezia-open.reg (один раз на ПК)
     "amnezia-awg2": ("amneziavpn:open", "Открыть AmneziaVPN на ПК"),
-}
-
-# Дополнительные ссылки стека (после основной).
-EXTRA_LINKS = {
-    "amnezia-awg2": [("https://{ip}:8080/amnezia-open.reg", "Включить ссылку на ПК (.reg, один раз)")],
 }

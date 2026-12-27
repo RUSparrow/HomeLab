@@ -19,7 +19,6 @@ from app.settings import (
     AMNEZIA_CLIENT_NAMES,
     DOCKER_DESCRIPTIONS,
     HOST_NETWORK_PORTS,
-    EXTRA_LINKS,
     LINK_OVERRIDES,
     SERVER_IP,
 )
@@ -490,8 +489,7 @@ def get_docker_containers() -> dict:
             # Все ссылки стека (у cargo — три сайта), первая — основная.
             "links": [{"url": c["link_url"], "label": c["link_label"]}
                       for c in sorted(members, key=lambda c: c is not link_member)
-                      if c["link_url"] or c["link_label"]]
-                     + [{"url": u.format(ip=SERVER_IP), "label": l} for u, l in EXTRA_LINKS.get(group_name, [])],
+                      if c["link_url"] or c["link_label"]],
             "description": description,
         })
 
