@@ -195,6 +195,16 @@
           loop: [jail.local, fail2ban.local]
           notify: restart fail2ban
 
+        - name: Папка настроек службы fail2ban
+          ansible.builtin.file: { path: /etc/systemd/system/fail2ban.service.d, state: directory, mode: "0755" }
+
+        - name: Папка /run/fail2ban переживает перезапуск (для fail2ban-exporter)
+          ansible.builtin.copy:
+            src: "{{ homelab_path }}/security/fail2ban/keep-run-dir.conf"
+            dest: /etc/systemd/system/fail2ban.service.d/keep-run-dir.conf
+            mode: "0644"
+          notify: reload systemd
+
         - name: Экспортёр fail2ban
           ansible.builtin.copy:
             src: "{{ homelab_path }}/monitoring/fail2ban-detail-exporter/fail2ban-detail-exporter.py"

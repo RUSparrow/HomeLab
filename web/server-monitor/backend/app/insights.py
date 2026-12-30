@@ -175,7 +175,7 @@ def fail2ban() -> dict:
             [f"{name}: забанено сейчас", _fmt_int(banned_now[jail])],
             [f"{name}: банов всего", _fmt_int(banned_total.get(jail, 0))],
             [f"{name}: неудачных входов", f"{_fmt_int(failed_total.get(jail, 0))} (сейчас {_fmt_int(failed_now.get(jail, 0))})"],
-            [f"{name}: правило", f"{int(max_retry.get(jail, 0))} попыток → бан на {int(ban_time.get(jail, 0)) // 60} мин"],
+            [f"{name}: правило", f"{int(max_retry.get(jail, 0))} попыток → бан на {int(ban_time.get(jail, 0)) // 60} мин, повтор → сутки, дальше чёрный список"],
         ]
     total_now = sum(banned_now.values())
     summary = (f"Защищает SSH · сейчас забанено {_fmt_int(total_now)} · всего {_fmt_int(sum(banned_total.values()))}"

@@ -1096,17 +1096,29 @@ function renderVisitors(v) {
 // Флаг картинкой: Windows не рисует флаги-эмодзи. Место по IP примерное.
 const place = (g) => g ? `<small title="Примерно, по базе IP-адресов"><img class="flag" src="https://flagcdn.com/20x15/${esc(g.code)}.png" alt="">${esc([g.country, g.city].filter(Boolean).join(", "))}</small>` : "";
 
+// Ступени банов: час → сутки → чёрный список
+const BAN_STEP = { hour: ["бан на час", "warn", "сутки"], day: ["бан на сутки", "bad", "чёрный список"], black: ["чёрный список", "black"] };
+
+function renderBan(b) {
+  const [label, cls, next] = BAN_STEP[b.step];
+  return `
+        <div class="vrow">
+          <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code>${place(b.geo)}</div>
+          <div>${b.active ? `<span class="badge badge--${cls}">${label}</span>` : '<span class="badge badge--off">отпущен</span>'}
+            <small>${esc(fmtAgo(b.time))}${next ? ` · в следующий раз: ${next}` : ""}</small></div>
+        </div>`;
+}
+
 function renderGuard(f, bots) {
   const f2b = f?.available ? `
       <dl class="kv">
-        <dt>Сейчас в бане</dt><dd><b>${f.banned_now}</b></dd>
+        <dt>Сейчас в бане</dt><dd>на час: <b>${f.hour}</b> · на сутки: <b>${f.day}</b> · чёрный список: <b>${f.black}</b></dd>
         <dt>Банов за сутки</dt><dd>${f.bans_24h} · ${count(f.ips_24h, "адрес", "адреса", "адресов")}</dd>
       </dl>
-      <div class="vlist">${f.list.map((b) => `
-        <div class="vrow">
-          <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code>${place(b.geo)}<small>${esc(b.jail)}${b.count > 1 ? ` · банов: ${b.count}` : ""}</small></div>
-          <div>${b.active ? '<span class="badge badge--bad">в бане</span>' : '<span class="badge badge--off">отпущен</span>'}<small>${esc(fmtAgo(b.time))}</small></div>
-        </div>`).join("") || '<p class="muted">За сутки никого</p>'}</div>`
+      <div class="vlist">${f.list.map(renderBan).join("") || '<p class="muted">За сутки никого</p>'}</div>
+      ${f.black ? `<div class="dcard__head dcard__head--sub"><div class="dcard__title"><span>Чёрный список SSH</span></div>
+        <span class="dcard__sub">${count(f.black, "адрес", "адреса", "адресов")}${f.black > f.blacklist.length ? ` · последние ${f.blacklist.length}` : ""}</span></div>
+      <div class="vlist">${f.blacklist.map(renderBan).join("")}</div>` : ""}`
     : `<p class="muted">База fail2ban недоступна: ${esc(f?.error || "нет данных")}</p>`;
   const b = bots?.top?.length ? `
       <div class="dcard__head dcard__head--sub"><div class="dcard__title"><span>Боты и сканеры у сайтов</span></div>

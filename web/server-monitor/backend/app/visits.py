@@ -149,7 +149,7 @@ def _locate(ips: list[str]) -> dict:
     new = [ip for ip in ips if ip not in _geo]
     if new:
         try:
-            res = requests.post("http://ip-api.com/batch?lang=ru&fields=status,query,country,countryCode,city",
+            res = requests.post("http://ip-api.com/batch?fields=status,query,country,countryCode,city",
                                 json=new, timeout=4)
             res.raise_for_status()
             for r in res.json():
@@ -162,25 +162,32 @@ def _locate(ips: list[str]) -> dict:
 
 @ttl_cache(60)
 def fail2ban() -> dict:
+    """Баны по ступеням из security/fail2ban/jail.local: час → сутки → чёрный список (10 лет)."""
     try:
         con = sqlite3.connect(f"file:{F2B_DB}?mode=ro", uri=True, timeout=2)
         now = int(time.time())
-        rows = con.execute(
-            "SELECT ip, jail, MAX(timeofban), COUNT(*), MAX(timeofban + bantime) FROM bans "
-            "WHERE timeofban >= ? GROUP BY ip ORDER BY MAX(timeofban) DESC", (now - DAY,)).fetchall()
-        bans_24h = con.execute("SELECT COUNT(*) FROM bans WHERE timeofban >= ?", (now - DAY,)).fetchone()[0]
-        current = con.execute("SELECT COUNT(*) FROM bips WHERE bantime < 0 OR timeofban + bantime > ?", (now,)).fetchone()[0]
+        # bips — последний бан каждого адреса и какой он по счёту
+        rows = con.execute("SELECT ip, timeofban, bantime, bancount FROM bips WHERE timeofban >= ? OR timeofban + bantime > ? "
+                           "ORDER BY timeofban DESC", (now - DAY, now)).fetchall()
+        bans_24h, ips_24h = con.execute("SELECT COUNT(*), COUNT(DISTINCT ip) FROM bans WHERE timeofban >= ?", (now - DAY,)).fetchone()
         con.close()
     except Exception as exc:
         return {"available": False, "error": str(exc)}
-    ips_24h, rows = len(rows), rows[:40]
-    geo = _locate([r[0] for r in rows])
+    bans = [{"ip": ip, "time": t, "count": n, "active": t + length > now,
+             "step": "hour" if length < DAY else "day" if length < 365 * DAY else "black"} for ip, t, length, n in rows]
+    black = [b for b in bans if b["step"] == "black"]
+    recent = [b for b in bans if b["step"] != "black"]
+    shown = recent[:40] + black[:40]
+    geo = _locate([b["ip"] for b in shown])
+    for b in shown:
+        b["geo"] = geo.get(b["ip"])
     return {
         "available": True,
-        "banned_now": current,
+        "hour": sum(b["active"] and b["step"] == "hour" for b in bans),
+        "day": sum(b["active"] and b["step"] == "day" for b in bans),
+        "black": len(black),
         "bans_24h": bans_24h,
         "ips_24h": ips_24h,
-        "list": [{"ip": ip, "jail": jail, "time": t, "count": n, "active": until > now,
-                  "geo": geo.get(ip)}
-                 for ip, jail, t, n, until in rows],
+        "list": recent[:40],
+        "blacklist": black[:40],
     }
