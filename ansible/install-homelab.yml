@@ -13,6 +13,8 @@
   handlers:
     - name: restart fail2ban
       ansible.builtin.systemd: { name: fail2ban, state: restarted }
+    - name: restart ssh-alert
+      ansible.builtin.systemd: { name: ssh-alert, state: restarted, daemon_reload: true }
     - name: restart smbd
       ansible.builtin.systemd: { name: smbd, state: restarted }
     - name: reload systemd
@@ -205,9 +207,23 @@
             mode: "0644"
           notify: reload systemd
 
-        - name: fail2ban и экспортёр включены
+        - name: Защита от чужого входа по SSH (скрипт)
+          ansible.builtin.copy:
+            src: "{{ homelab_path }}/security/ssh-alert/ssh-alert"
+            dest: /usr/local/bin/ssh-alert
+            mode: "0755"
+          notify: restart ssh-alert
+
+        - name: Защита от чужого входа по SSH (служба)
+          ansible.builtin.copy:
+            src: "{{ homelab_path }}/security/ssh-alert/ssh-alert.service"
+            dest: /etc/systemd/system/ssh-alert.service
+            mode: "0644"
+          notify: restart ssh-alert
+
+        - name: fail2ban, экспортёр и защита SSH включены
           ansible.builtin.systemd: { name: "{{ item }}", enabled: true, state: started, daemon_reload: true }
-          loop: [fail2ban, fail2ban-detail-exporter]
+          loop: [fail2ban, fail2ban-detail-exporter, ssh-alert]
 
     # ------------------------------------------------------------------
     - name: PostgreSQL для PriceFinder

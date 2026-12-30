@@ -1,10 +1,10 @@
 [Unit]
-Description=SSH login alert to Telegram
+Description=SSH login guard: Telegram alert, cut off strangers
 
 [Service]
-ExecStart=%h/HomeLab/security/ssh-alert/ssh-alert
+ExecStart=/usr/local/bin/ssh-alert
 Restart=always
 RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target

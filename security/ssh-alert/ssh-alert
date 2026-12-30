@@ -1,25 +1,72 @@
 #!/usr/bin/env bash
-# Каждый успешный вход по SSH → сообщение в Telegram. Настройки SSH не трогает, только читает журнал.
+# Успешный вход по SSH → Telegram. Чужой вход → связь обрывается, SSH остаётся только для дома и VPN.
+#   ssh-alert           служба (root)
+#   ssh-alert close     закрыть SSH из интернета
+#   ssh-alert open      открыть обратно
+# Чужой = вход из интернета не ключом владельца. Дома и через VPN — только уведомление.
 set -uo pipefail
-# Ключ игрового ПК: команда у него принудительная (tools/osta-bot/osta-ssh), в систему он не пускает
-BOT_KEY=SHA256:jRM9l/qmfSrvvjrNUoRNHVGb95t3C1wWqJGZDAcXPwg
+OWNER=sparrow
+OWNER_KEY=SHA256:t74oYSaSkWUQnE0xUOly/tk95NJwWKtF9TXubcVXGz8   # Windows-PC-to-ProDesk
+BOT_KEY=SHA256:jRM9l/qmfSrvvjrNUoRNHVGb95t3C1wWqJGZDAcXPwg     # уведомления игрового ПК, команда принудительная
+LOCK=/etc/ssh/sshd_config.d/00-ssh-alert-lock.conf
 
-notify() { for _ in 1 2 3 4 5; do ~/.local/bin/tg-notify "$1" && return; sleep 30; done; }
+close_ssh() {
+  echo "AllowUsers $OWNER@192.168.0.0/24 $OWNER@172.17.0.0/16" > "$LOCK"
+  systemctl reload ssh || { rm -f "$LOCK"; return 1; }   # reload сам проверяет конфиг (sshd -t)
+}
+open_ssh() { rm -f "$LOCK"; systemctl reload ssh; }
 
-journalctl -f -n0 -o cat -t sshd -t sshd-session -g '^Accepted ' | while read -r _ how _ user _ ip rest; do
+cut_off() {  # $1 — процесс sshd этого входа; сессия systemd появляется чуть позже входа
+  for _ in 1 2 3 4 5 6; do
+    scope=$(grep -o 'session-[^/]*\.scope' "/proc/$1/cgroup" 2>/dev/null) && break
+    sleep 0.5
+  done
+  [[ -n ${scope:-} ]] && systemctl kill -s KILL "$scope"
+  pkill -KILL -P "$1"; kill -KILL "$1" 2>/dev/null
+  ! kill -0 "$1" 2>/dev/null
+}
+
+notify() {
+  for _ in 1 2 3 4 5; do
+    runuser -l "$OWNER" -c '~/.local/bin/tg-notify' <<< "$1" && return
+    sleep 30
+  done
+}
+
+case ${1:-} in
+  close) close_ssh; exit ;;
+  open)  open_ssh; exit ;;
+esac
+
+line='sshd[^[]*\[([0-9]+)\]: Accepted ([^ ]+) for ([^ ]+) from ([^ ]+) (.*)'
+# _EXE подделать нельзя: такую запись может оставить только сам sshd
+journalctl -f -n0 -o short _EXE=/usr/sbin/sshd -g '^Accepted ' | while read -r entry; do
+  [[ $entry =~ $line ]] || continue
+  pid=${BASH_REMATCH[1]} how=${BASH_REMATCH[2]} user=${BASH_REMATCH[3]} ip=${BASH_REMATCH[4]} rest=${BASH_REMATCH[5]}
   [[ $rest == *"$BOT_KEY"* ]] && continue
   [[ $how == password ]] && how="по паролю" || how="по ключу"
+  who="$user, $how, адрес $ip, $(date +%H:%M)"
   case $ip in
     192.168.0.*) from="из дома" ;;
-    172.17.0.*)  from="через VPN" ;;
-    *)           from="ИЗ ИНТЕРНЕТА" ;;
+    172.17.*)    from="через VPN" ;;
+    *)           from="из интернета"; [[ $user == "$OWNER" && $rest == *"$OWNER_KEY"* ]] || from=чужой ;;
   esac
-  [[ $from == "ИЗ ИНТЕРНЕТА" ]] && icon="🚨" || icon="🔑"
-  notify "$icon Вход на сервер по SSH $from
-$user, $how, адрес $ip, $(date +%H:%M)
+  if [[ $from != чужой ]]; then
+    notify "🔑 Вход на сервер по SSH $from
+$who
 
 Это ты? Ничего делать не надо.
-Не ты? Срочно:
-1. Дома: выдерни сетевой кабель из ProDesk.
-2. Не дома: напиши сюда «чужой в SSH, выкинь его и смени пароль»." &
+Не ты? Дома выдерни сетевой кабель из ProDesk. Не дома напиши сюда «чужой в SSH, закрой SSH и смени пароль»." &
+    continue
+  fi
+  close_ssh && closed="SSH из интернета закрыт, остались дом и VPN." || closed="⚠️ Закрыть SSH из интернета НЕ получилось."
+  cut_off "$pid" && cut="Связь оборвана." || cut="⚠️ Оборвать связь НЕ получилось, выдерни сетевой кабель из ProDesk."
+  notify "🚨 Чужой вход на сервер по SSH
+$who
+
+$cut
+$closed
+
+Это был ты? Напиши сюда «открой SSH».
+Не ты? Напиши «разберись со входом по SSH и смени пароль»." &
 done
