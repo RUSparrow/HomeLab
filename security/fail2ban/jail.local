@@ -1,20 +1,26 @@
+# Ступени: первый бан на час, второй на сутки, третий — чёрный список (10 лет).
+# Соседние адреса (IPv4 /24, IPv6 /64) — один нарушитель: ступень у них общая, но банится только тот, кто сам попался.
+# Первую ступень даёт сама тюрьма, следующие — ban-step (тюрьмы ban-day и ban-black).
+# Прошлые баны помнятся 90 дней (dbpurgeage в fail2ban.local). Убрать адрес: fail2ban-client unban <IP>
 [DEFAULT]
-# 5 ошибок за 10 минут → бан на час; тот же адрес снова → на сутки; ещё раз → чёрный список (10 лет).
-# Прошлые баны помнятся 90 дней (dbpurgeage в fail2ban.local). Убрать адрес: fail2ban-client set sshd unbanip <IP>
 bantime = 1h
-bantime.increment = true
-bantime.multipliers = 1 24 87600
 findtime = 10m
 maxretry = 5
 # Дом и VPN не банятся: иначе хозяин может запереть сам себя
 ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.17.0.0/16
+site_ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.16.0.0/12 100.64.0.0/10
+# Закрыть всё: и сайты, и SSH
+ban_everywhere = nftables[type=allports]
+                 site-ban
 
 [sshd]
 enabled = true
 port = ssh
 backend = systemd
+action = %(action_)s
+         ban-step
 
-# Сайты, открытые в интернет. Бан с первой попытки закрывает и сайты, и SSH.
+# Сайты, открытые в интернет (журнал пишет шлюз, web/gateway/nginx.conf)
 [site-attack]
 # Искал пароли, ключи и дыры (/.env, /.git, wp-…, .php) → сразу чёрный список
 enabled = true
@@ -23,18 +29,33 @@ filter = site-guard[kind=attack]
 logpath = /var/lib/homelab-gateway/log/bad-guests.log
 maxretry = 1
 bantime = 87600h
-bantime.increment = false
-ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.16.0.0/12 100.64.0.0/10
-action = nftables[type=allports]
-         site-ban
+ignoreip = %(site_ignoreip)s
+action = %(ban_everywhere)s
 
 [site-scan]
-# Известный сканер интернета (Censys, Palo Alto) → час, сутки, чёрный список
+# Известный сканер интернета (Censys, Palo Alto) → по ступеням
 enabled = true
 backend = auto
 filter = site-guard[kind=scan]
 logpath = /var/lib/homelab-gateway/log/bad-guests.log
 maxretry = 1
-ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.16.0.0/12 100.64.0.0/10
-action = nftables[type=allports]
-         site-ban
+ignoreip = %(site_ignoreip)s
+action = %(ban_everywhere)s
+         ban-step
+
+# Вторая и третья ступень: сами ничего не ищут (kind=none), адреса сюда кладёт ban-step
+[ban-day]
+enabled = true
+backend = auto
+filter = site-guard[kind=none]
+logpath = /var/lib/homelab-gateway/log/bad-guests.log
+bantime = 24h
+action = %(ban_everywhere)s
+
+[ban-black]
+enabled = true
+backend = auto
+filter = site-guard[kind=none]
+logpath = /var/lib/homelab-gateway/log/bad-guests.log
+bantime = 87600h
+action = %(ban_everywhere)s

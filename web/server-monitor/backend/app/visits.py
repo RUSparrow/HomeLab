@@ -183,31 +183,54 @@ def _locate(ips: list[str]) -> dict:
     return _geo
 
 
+def _step(length: int) -> int:
+    return 0 if length < DAY else 1 if length < 365 * DAY else 2
+
+
+def _net(ip: str):
+    """Соседи по сети — один нарушитель (как в security/fail2ban/ban-step)."""
+    addr = ipaddress.ip_address(ip)
+    return ipaddress.ip_network(f"{ip}/{24 if addr.version == 4 else 64}", strict=False)
+
+
 @ttl_cache(60)
 def fail2ban() -> dict:
     """Баны по ступеням из security/fail2ban/jail.local: час → сутки → чёрный список (10 лет)."""
     try:
         con = sqlite3.connect(f"file:{F2B_DB}?mode=ro", uri=True, timeout=2)
         now = int(time.time())
-        # bips — последний бан каждого адреса и какой он по счёту
-        rows = con.execute("SELECT ip, timeofban, bantime, bancount, jail FROM bips WHERE timeofban >= ? OR timeofban + bantime > ? "
-                           "ORDER BY timeofban DESC", (now - DAY, now)).fetchall()
-        bans_24h, ips_24h = con.execute("SELECT COUNT(*), COUNT(DISTINCT ip) FROM bans WHERE timeofban >= ?", (now - DAY,)).fetchone()
+        rows = con.execute("SELECT ip, timeofban, bantime, jail FROM bans UNION SELECT ip, timeofban, bantime, jail FROM bips "
+                           "ORDER BY timeofban").fetchall()
+        # ban-day и ban-black — следующая ступень того же бана, отдельно не считаем
+        bans_24h, ips_24h = con.execute("SELECT COUNT(*), COUNT(DISTINCT ip) FROM bans WHERE timeofban >= ? AND jail NOT LIKE 'ban-%'",
+                                        (now - DAY,)).fetchone()
         con.close()
     except Exception as exc:
         return {"available": False, "error": str(exc)}
-    bans = [{"ip": ip, "time": t, "count": n, "where": "SSH" if jail == "sshd" else "сайты", "active": t + length > now,
-             "step": "hour" if length < DAY else "day" if length < 365 * DAY else "black"} for ip, t, length, n, jail in rows]
-    black = [b for b in bans if b["step"] == "black"]
-    recent = [b for b in bans if b["step"] != "black"]
+    worst = defaultdict(int)  # сеть → самая высокая ступень
+    ips = {}
+    for ip, t, length, jail in rows:
+        worst[_net(ip)] = max(worst[_net(ip)], _step(length))
+        b = ips.setdefault(ip, {"ip": ip, "where": "SSH", "until": 0})
+        if not jail.startswith("ban-"):
+            b["where"] = "SSH" if jail == "sshd" else "сайты"
+        b["time"] = t
+        if t + length >= b["until"]:  # действует самый долгий бан
+            b["until"], b["step"] = t + length, _step(length)
+    bans = sorted((b for b in ips.values() if b["until"] > now or b["time"] >= now - DAY), key=lambda b: -b["time"])
+    for b in bans:
+        b["active"] = b["until"] > now
+        b["next"] = min(worst[_net(b["ip"])] + 1, 2)
+    black = [b for b in bans if b["step"] == 2]
+    recent = [b for b in bans if b["step"] != 2]
     shown = recent[:40] + black[:40]
     geo = _locate([b["ip"] for b in shown])
     for b in shown:
         b["geo"] = geo.get(b["ip"])
     return {
         "available": True,
-        "hour": sum(b["active"] and b["step"] == "hour" for b in bans),
-        "day": sum(b["active"] and b["step"] == "day" for b in bans),
+        "hour": sum(b["active"] and b["step"] == 0 for b in bans),
+        "day": sum(b["active"] and b["step"] == 1 for b in bans),
         "black": len(black),
         "bans_24h": bans_24h,
         "ips_24h": ips_24h,

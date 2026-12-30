@@ -1096,16 +1096,17 @@ function renderVisitors(v) {
 // Флаг картинкой: Windows не рисует флаги-эмодзи. Место по IP примерное.
 const place = (g) => g ? `<small title="Примерно, по базе IP-адресов"><img class="flag" src="https://flagcdn.com/20x15/${esc(g.code)}.png" alt="">${esc([g.country, g.city].filter(Boolean).join(", "))}</small>` : "";
 
-// Ступени банов: час → сутки → чёрный список
-const BAN_STEP = { hour: ["бан на час", "warn", "сутки"], day: ["бан на сутки", "bad", "чёрный список"], black: ["чёрный список", "black"] };
+// Ступени банов: час → сутки → чёрный список; ступень общая у соседних адресов
+const BAN_STEP = [["бан на час", "warn"], ["бан на сутки", "bad"], ["чёрный список", "black"]];
+const BAN_NEXT = ["час", "сутки", "чёрный список"];
 
 function renderBan(b) {
-  const [label, cls, next] = BAN_STEP[b.step];
+  const [label, cls] = BAN_STEP[b.step];
   return `
         <div class="vrow">
           <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code>${place(b.geo)}</div>
           <div>${b.active ? `<span class="badge badge--${cls}">${label}</span>` : '<span class="badge badge--off">отпущен</span>'}
-            <small>${esc(b.where)} · ${esc(fmtAgo(b.time))}${next ? ` · в следующий раз: ${next}` : ""}</small></div>
+            <small>${esc(b.where)} · ${esc(fmtAgo(b.time))}${b.step < 2 ? ` · в следующий раз: ${BAN_NEXT[b.next]}` : ""}</small></div>
         </div>`;
 }
 

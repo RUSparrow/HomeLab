@@ -1,0 +1,16 @@
+#!/usr/bin/python3 -I
+"""ban-step <ip> <время бана> — поднять бан на следующую ступень, если адрес или сосед по сети уже был в бане."""
+import ipaddress
+import sqlite3
+import subprocess
+import sys
+
+DAY = 86400
+ip, when = ipaddress.ip_address(sys.argv[1]), int(float(sys.argv[2]))
+net = ipaddress.ip_network(f"{ip}/{24 if ip.version == 4 else 64}", strict=False)
+con = sqlite3.connect("file:/var/lib/fail2ban/fail2ban.sqlite3?mode=ro", uri=True, timeout=10)
+rows = con.execute("SELECT ip, bantime FROM bans WHERE timeofban < ? UNION SELECT ip, bantime FROM bips WHERE timeofban < ?", (when, when))
+longest = max((length for other, length in rows if ipaddress.ip_address(other) in net), default=0)
+if longest:
+    jail = "ban-black" if longest >= DAY else "ban-day"
+    subprocess.run(["fail2ban-client", "set", jail, "banip", str(ip)], check=True)

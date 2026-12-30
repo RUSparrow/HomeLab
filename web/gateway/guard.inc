@@ -4,3 +4,5 @@ access_log /var/log/nginx/access.log lab;
 access_log /var/log/homelab/bad-guests.log bad_guest if=$bad_guest;
 if (-f /etc/nginx/bans/site-attack/$remote_addr) { return 403; }
 if (-f /etc/nginx/bans/site-scan/$remote_addr) { return 403; }
+if (-f /etc/nginx/bans/ban-day/$remote_addr) { return 403; }
+if (-f /etc/nginx/bans/ban-black/$remote_addr) { return 403; }

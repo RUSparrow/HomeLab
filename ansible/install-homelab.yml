@@ -194,12 +194,15 @@
         - name: Журнал взломщиков есть (без него fail2ban не запустится)
           ansible.builtin.copy: { content: "", dest: /var/lib/homelab-gateway/log/bad-guests.log, force: false, mode: "0644" }
 
+        - name: Скрипт ступеней бана
+          ansible.builtin.copy: { src: "{{ homelab_path }}/security/fail2ban/ban-step", dest: /usr/local/bin/ban-step, mode: "0755" }
+
         - name: Правила fail2ban (SSH и сайты)
           ansible.builtin.copy:
             src: "{{ homelab_path }}/security/fail2ban/{{ item }}"
             dest: "/etc/fail2ban/{{ item }}"
             mode: "0644"
-          loop: [jail.local, fail2ban.local, filter.d/site-guard.conf, action.d/site-ban.conf]
+          loop: [jail.local, fail2ban.local, filter.d/site-guard.conf, action.d/site-ban.conf, action.d/ban-step.conf]
           notify: restart fail2ban
 
         - name: Папка настроек службы fail2ban
