@@ -97,3 +97,27 @@ groups:
         execErrState: OK
         annotations:
           summary: 'Диск {{ $labels.mountpoint }} заполнен на {{ humanize $values.A.Value }}% (порог 95%)'
+
+      # Замер делает Server Monitor раз в 4 часа (web/server-monitor/backend/app/speedtest.py); тариф — 250 Мбит/с.
+      - uid: internet-slow
+        title: Медленный интернет
+        condition: C
+        for: 0s
+        data:
+          - refId: A
+            datasourceUid: dfx33msjmzjlsa
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: homelab_speedtest_download_bps / 1e6
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [100] }
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: 'Интернет медленный: {{ printf "%.0f" $values.A.Value }} Мбит/с на скачивание (по тарифу 250, порог 100)'
