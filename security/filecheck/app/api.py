@@ -72,7 +72,7 @@ async def scan(file: UploadFile = File(...), level: str = Form("fast"), password
         name = os.path.basename(file.filename or "file")[:200] or "file"
         con = common.db()
         if not force:
-            old = con.execute("SELECT id FROM jobs WHERE sha256 = ? AND level = ? AND status = 'done' ORDER BY created DESC LIMIT 1",
+            old = con.execute("SELECT id FROM jobs WHERE sha256 = ? AND level = ? AND status != 'error' ORDER BY created DESC LIMIT 1",
                               (sha, level)).fetchone()
             if old:
                 tmp.unlink()
