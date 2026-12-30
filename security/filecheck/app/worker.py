@@ -46,15 +46,15 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
-def run(cmd, timeout=120, limit_bytes=None, cwd=None):
+def run(cmd, timeout=120, limit_bytes=None, cwd=None, stdin=""):
     """Запуск инструмента с таймаутом; limit_bytes — максимум записанного на диск (RLIMIT_FSIZE)."""
     def pre():
         if limit_bytes:
             resource.setrlimit(resource.RLIMIT_FSIZE, (limit_bytes, limit_bytes))
     # Своя группа процессов: по таймауту убиваем и детей (capa — самораспаковка, настоящий процесс — дочерний)
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=pre, cwd=cwd, start_new_session=True)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=pre, cwd=cwd, start_new_session=True)
     try:
-        out, err = p.communicate(timeout=timeout)
+        out, err = p.communicate(stdin.encode(), timeout=timeout)
         return p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
@@ -398,9 +398,23 @@ def unpack(node, path, outdir, password, budget):
         return None, "лимит распаковки исчерпан"
     if "Inno Setup" in dies or "Inno Setup" in desc:
         outdir.mkdir()
+        # binary-refinery знает и новые версии Inno Setup; innoextract — запасной
+        rc, out, err = run(["/opt/inno/bin/python", "-I", str(Path(__file__).with_name("inno_unpack.py")), str(path), str(outdir),
+                            str(budget.bytes), str(budget.files)], timeout=300, limit_bytes=budget.bytes, stdin=password or "")
+        if rc in (0, 2):
+            return outdir, f"Inno Setup, {out.strip()}" + ("" if rc == 0 else f": ошибка {err[-200:]}")
+        if err.startswith("password:"):
+            node["findings"].append(dict(cat="encrypted", points=15, title="Установщик под паролем",
+                                         explain="Содержимое зашифровано, его не может проверить ни один антивирус. "
+                                                 "Укажите пароль при загрузке, чтобы проверить содержимое.",
+                                         evidence=["пароль не подошёл" if password else "зашифрованные файлы"]))
+            return None, "Inno Setup: ошибка, содержимое под паролем"
+        why = err.strip()[-200:]
         rc, out, err = run(["innoextract", "-e", "-q", "-s", "-d", str(outdir), *([f"--password={password}"] if password else []), str(path)],
                            timeout=300, limit_bytes=budget.bytes)
-        return outdir, "Inno Setup (innoextract)" + ("" if rc == 0 else f": ошибка {err[-200:]}")
+        if rc == 0 and any(outdir.iterdir()):
+            return outdir, "Inno Setup (innoextract)"
+        return outdir, f"Inno Setup: ошибка, не распакован ({why})"
     if "MSI Installer" in desc:
         outdir.mkdir()
         rc, _, err = run(["msiextract", "-C", str(outdir), str(path)], timeout=300, limit_bytes=budget.bytes)
@@ -555,6 +569,9 @@ def analyze(job):
             outdir, note = None, f"ошибка распаковки: {e}"
         if note:
             node["unpack"] = note
+            # Непроверенное содержимое должно быть видно в отчёте, а не только в строке файла
+            if re.search("ошибка|не распакован|лимит", note):
+                budget.notes.append(f"{node['name']}: {note} — содержимое проверено не полностью")
         if outdir and outdir.exists():
             subprocess.run(["chmod", "-R", "u+rwX,go-rwx", str(outdir)])
             children = list(walk(outdir))

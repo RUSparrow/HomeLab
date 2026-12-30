@@ -70,7 +70,7 @@ MARKERS = [
     ("miner", 30, "Признаки скрытого майнера",
      "Пул майнинга или XMRig внутри: программа будет нагружать процессор и видеокарту ради чужой криптовалюты.",
      [r"stratum\+tcp://", r"stratum\+ssl://", r"\bxmrig\b", r"--donate-level", r"cryptonight", r"nicehash",
-      r"randomx", r"minexmr", r"supportxmr", r"nanopool\.org", r"2miners\.com"]),
+      r"\brandomx(\b|_)", r"minexmr", r"supportxmr", r"nanopool\.org", r"2miners\.com"]),
     ("defense", 25, "Отключает Защитник Windows или прячется от него",
      "Команды, добавляющие исключения в Защитник или выключающие его, нужны вредоносу, чтобы антивирус его не заметил.",
      [r"Add-MpPreference", r"Set-MpPreference\s+-Disable", r"DisableRealtimeMonitoring", r"DisableAntiSpyware",

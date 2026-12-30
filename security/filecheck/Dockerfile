@@ -1,5 +1,5 @@
 # FileCheck: один образ на API и воркер (разные команды в docker-compose.yml).
-# Инструменты анализа: ClamAV (clamd), YARA, capa, Detect It Easy, 7-Zip, innoextract, msitools, ssdeep.
+# Инструменты анализа: ClamAV (clamd), YARA, capa, Detect It Easy, 7-Zip, innoextract, binary-refinery (Inno Setup), msitools, ssdeep.
 FROM ubuntu:24.04
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -20,6 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+# Распаковщик Inno Setup (app/inno_unpack.py) — отдельно, чтобы его зависимости не спорили с основными
+RUN python3 -m venv /opt/inno && /opt/inno/bin/pip install --no-cache-dir binary-refinery==0.11.4
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app

@@ -15,7 +15,7 @@
 
 ```
 браузер → web-gateway :8095 → filecheck-api ──(SQLite, data/)── filecheck-worker (network_mode: none)
-                                  │                                ├ 7-Zip 26, innoextract, msiextract → дерево файлов
+                                  │                                ├ 7-Zip 26, binary-refinery и innoextract (Inno Setup), msiextract → дерево файлов
                                   ├ MalwareBazaar, VirusTotal,     ├ ClamAV (clamd, базы security/clamav/database, ro)
                                   │ CIRCL hashlookup — только хэш  ├ YARA Forge core / extended
                                   └ YARA Forge — правила раз в сутки├ Detect It Easy, pefile, подпись (signify), ssdeep

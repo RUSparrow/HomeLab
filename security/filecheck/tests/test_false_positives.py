@@ -32,6 +32,13 @@ def f(cat, points, title="x"):
 
 
 class Strings(unittest.TestCase):
+    def test_inno_setup_names_are_not_a_miner(self):
+        self.assertNotIn("miner", cats("RandomXorStartOffset\nRandomXorFirstSlice\n"))
+
+    def test_real_miners(self):
+        for s in ("RandomX", "randomx_create_vm", "rx/0 randomx algo", "xmrig 6.21"):
+            self.assertIn("miner", cats(s + "\n"), s)
+
     def test_random_letters_are_not_a_downloader(self):
         self.assertNotIn("dlexec", cats("q+Iwr#\nx;IeX~\n"))
 
