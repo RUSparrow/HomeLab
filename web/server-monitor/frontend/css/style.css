@@ -163,6 +163,11 @@ button { font: inherit; color: inherit; }
 .pulse__state span:not(.pulse__dot) { display: block; color: var(--text-muted); font-size: 0.88rem; }
 .pulse--warn .pulse__state span:not(.pulse__dot) { color: #f7b37a; }
 .pulse--bad .pulse__state span:not(.pulse__dot) { color: var(--red-text); }
+.pulse.is-link { cursor: pointer; }
+.pulse.is-link:hover { border-color: var(--c); }
+.pulse__link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.is-found { animation: found 2.4s ease-out; }
+@keyframes found { 0%, 60% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 .pulse__dot { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 5px var(--soft); }
 
 /* ---------- Секции и карточки ---------- */
@@ -275,6 +280,8 @@ button { font: inherit; color: inherit; }
 .chip--ok { color: var(--green); background: var(--green-soft); }
 .chip--off { color: var(--text-muted); }
 .chip--bad { color: var(--red); background: var(--red-soft); }
+button.chip { border: 0; font-family: inherit; cursor: pointer; }
+button.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
 
 /* Колонки строки: проект | контейнеры | ссылка | порты | кнопки */
 .stack-head,

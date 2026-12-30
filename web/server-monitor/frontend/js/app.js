@@ -628,6 +628,7 @@ function renderDocker(data) {
       issues.push({
         text: `${s.name}: ${ins?.summary && ins.level !== "ok" ? ins.summary : "контейнер работает не полностью"}`,
         bad: s.status === "unhealthy" || ins?.level === "bad",
+        jump: stackKey(s),
       });
     }
   }
@@ -636,7 +637,7 @@ function renderDocker(data) {
     `<span class="chip chip--ok">${running} ${plural(running, ["работает", "работают", "работают"])}</span>`,
     idle ? `<span class="chip chip--off" title="Выключены намеренно или запускаются по расписанию">${idle} в ожидании</span>` : "",
     stopped ? `<span class="chip chip--off">${stopped} ${plural(stopped, ["остановлен", "остановлены", "остановлены"])}</span>` : "",
-    attention ? `<span class="chip chip--bad">${attention} ${plural(attention, ["требует", "требуют", "требуют"])} внимания</span>` : "",
+    attention ? `<button type="button" class="chip chip--bad" data-jump="${esc(issues.map((i) => i.jump).join("|"))}" title="Показать, где проблема">${attention} ${plural(attention, ["требует", "требуют", "требуют"])} внимания</button>` : "",
   ].join(""));
 
   if (!stacks.length) {
@@ -726,6 +727,29 @@ async function fetchAlerts() {
   if (lastData) renderPulse(lastData);
 }
 
+// Куда ведёт оповещение Grafana. «Диск почти полон» не ведёт никуда: диски и так видны сразу.
+const ALERT_CARD = { "Процессор горячий": "#card-temp", "Диск горячий": "#disks" };
+
+/** Показывает место проблемы: раскрывает подробности сервисов, прокручивает к первому и подсвечивает. */
+function jumpTo(target) {
+  const keys = target.split("|");
+  const isCard = target.startsWith("#");
+  if (!isCard) {
+    keys.forEach((k) => state.expanded.add(k));
+    renderDocker(lastData);
+  }
+  const els = isCard ? [document.querySelector(target)]
+    : [...document.querySelectorAll("#stacks > .stack")].filter((el) => keys.includes(el.dataset.stack));
+  els[0]?.scrollIntoView({ behavior: "smooth", block: "center" });
+  els.forEach((el) => replay(el, "is-found"));
+}
+
+document.addEventListener("click", (event) => {
+  // Нажатие мимо текста на самой плашке ведёт к первой проблеме
+  const el = event.target.closest("[data-jump]") || event.target.closest("#pulse")?.querySelector("[data-jump]");
+  if (el) jumpTo(el.dataset.jump);
+});
+
 function renderPulse(data) {
   const disks = [data.disk && data.disk.total ? { ...data.disk, mount: "/" } : null, ...(data.storage_disks || [])].filter(Boolean);
   const fullest = disks.reduce((a, d) => (!a || d.percent > a.percent ? d : a), null);
@@ -733,7 +757,7 @@ function renderPulse(data) {
   const alerts = state.alerts;
 
   const issues = [
-    ...(alerts || []).map((name) => ({ text: `Grafana: ${name}`, bad: true })),
+    ...(alerts || []).map((name) => ({ text: `Grafana: ${name}`, bad: true, jump: ALERT_CARD[name] })),
     ...(fullest && fullest.percent >= 90 ? [{ text: `Диск ${fullest.mount} заполнен на ${fmtNumber(fullest.percent)} %`, bad: fullest.percent >= 95 }] : []),
     ...docker.issues,
   ];
@@ -745,7 +769,9 @@ function renderPulse(data) {
   if (!n) return;
   pulse.className = `pulse pulse--${bad ? "bad" : "warn"}`;
   setText($("pulse-title"), bad ? "Есть проблема" : `Есть ${n} ${plural(n, ["замечание", "замечания", "замечаний"])}`);
-  setText($("pulse-sub"), issues.map((i) => i.text).join(" · "));
+  pulse.classList.toggle("is-link", issues.some((i) => i.jump));
+  patch($("pulse-sub"), issues.map((i) => i.jump
+    ? `<button type="button" class="pulse__link" data-jump="${esc(i.jump)}">${esc(i.text)}</button>` : esc(i.text)).join(" · "));
 }
 
 async function fetchMetrics() {
