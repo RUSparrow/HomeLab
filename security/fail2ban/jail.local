@@ -1,7 +1,13 @@
 [DEFAULT]
+# 5 ошибок за 10 минут → бан на час; тот же адрес снова → на сутки; ещё раз → чёрный список (10 лет).
+# Прошлые баны помнятся 90 дней (dbpurgeage в fail2ban.local). Убрать адрес: fail2ban-client set sshd unbanip <IP>
 bantime = 1h
+bantime.increment = true
+bantime.multipliers = 1 24 87600
 findtime = 10m
 maxretry = 5
+# Дом и VPN не банятся: иначе хозяин может запереть сам себя
+ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.17.0.0/16
 
 [sshd]
 enabled = true

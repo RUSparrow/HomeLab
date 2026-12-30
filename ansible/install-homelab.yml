@@ -189,9 +189,10 @@
       block:
         - name: Правила fail2ban (SSH)
           ansible.builtin.copy:
-            src: "{{ homelab_path }}/security/fail2ban/jail.local"
-            dest: /etc/fail2ban/jail.local
+            src: "{{ homelab_path }}/security/fail2ban/{{ item }}"
+            dest: "/etc/fail2ban/{{ item }}"
             mode: "0644"
+          loop: [jail.local, fail2ban.local]
           notify: restart fail2ban
 
         - name: Экспортёр fail2ban
