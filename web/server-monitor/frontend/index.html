@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/css/style.css?v=43">
+  <link rel="stylesheet" href="/static/css/style.css?v=44">
 </head>
 <body class="is-loading">
   <div class="dashboard" id="dashboard">
@@ -99,11 +99,12 @@
       </div>
     </section>
 
-    <section class="section" aria-labelledby="visits-title">
+    <section class="section fold is-open" id="visits-fold" aria-labelledby="visits-title">
       <div class="section__head">
         <h2 class="section__title" id="visits-title">Посещения и защита · 24 ч</h2>
+        <button type="button" class="icon-btn icon-btn--details fold__toggle" aria-expanded="true" aria-controls="visits" title="Свернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       </div>
-      <div class="details-grid visits" id="visits">
+      <div class="details-grid visits fold__body" id="visits">
         <article class="dcard"><p class="muted">Загрузка…</p></article>
       </div>
     </section>
@@ -129,15 +130,16 @@
       </div>
     </section>
 
-    <section class="section panel" aria-labelledby="docker-title">
+    <section class="section panel fold" id="docker-fold" aria-labelledby="docker-title">
       <div class="panel__head">
         <h2 class="section__title" id="docker-title">Docker</h2>
-        <div class="docker-summary" id="docker-summary"></div>
+        <div class="fold__side"><div class="docker-summary" id="docker-summary"></div>
+        <button type="button" class="icon-btn icon-btn--details fold__toggle" aria-expanded="false" aria-controls="stacks" title="Показать"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       </div>
-      <div class="stack-head" aria-hidden="true">
+      <div class="stack-head fold__body" aria-hidden="true">
         <span>Проект</span><span>Контейнеры</span><span>Веб-интерфейс</span><span>Порты</span><span></span>
       </div>
-      <div class="stacks" id="stacks">
+      <div class="stacks fold__body" id="stacks">
         <div class="stack stack--skeleton"></div>
         <div class="stack stack--skeleton"></div>
         <div class="stack stack--skeleton"></div>
@@ -148,6 +150,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/js/app.js?v=47"></script>
+  <script src="/static/js/app.js?v=48"></script>
 </body>
 </html>

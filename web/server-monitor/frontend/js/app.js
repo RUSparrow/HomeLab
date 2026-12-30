@@ -735,6 +735,7 @@ function jumpTo(target) {
   const keys = target.split("|");
   const isCard = target.startsWith("#");
   if (!isCard) {
+    setFold($("docker-fold"), true);
     keys.forEach((k) => state.expanded.add(k));
     renderDocker(lastData);
   }
@@ -1068,6 +1069,38 @@ function setupCharts() {
 }
 
 setupCharts();
+
+/* ---------- Сворачиваемые блоки: «Посещения и защита», Docker ---------- */
+
+function setFold(fold, open) {
+  fold.classList.toggle("is-open", open);
+  const toggle = fold.querySelector(".fold__toggle");
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.title = open ? "Свернуть" : "Показать";
+}
+
+function setupFold(fold, openOnHover) {
+  let timer = 0, openedAt = 0;
+  const stop = () => { clearTimeout(timer); fold.classList.remove("is-shaking"); };
+  const toggle = () => {
+    stop();
+    // Блок только что открылся сам под мышкой: щелчок по стрелке не должен его тут же закрыть
+    if (Date.now() - openedAt > 700) setFold(fold, !fold.classList.contains("is-open"));
+  };
+  fold.querySelector(".fold__toggle").addEventListener("click", toggle);
+  fold.querySelector(".section__title").addEventListener("click", toggle);
+  if (!openOnHover) return;
+  // Мышь на свёрнутом блоке: он дрожит и открывается. Пальцем на телефоне — только нажатием.
+  fold.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse" || fold.classList.contains("is-open")) return;
+    fold.classList.add("is-shaking");
+    timer = setTimeout(() => { stop(); setFold(fold, true); openedAt = Date.now(); }, 450);
+  });
+  fold.addEventListener("pointerleave", stop);
+}
+
+setupFold($("visits-fold"), false);
+setupFold($("docker-fold"), true);
 
 
 /* ---------- Посещения сайтов и fail2ban за сутки ---------- */

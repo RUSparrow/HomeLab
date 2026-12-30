@@ -598,6 +598,15 @@ button.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .charts.is-open .icon-btn--details svg { transform: rotate(180deg); }
 .charts:not(.is-open) :is(#chart-tabs, #charts-open) { display: none; }
 
+/* ---------- Сворачиваемые блоки ---------- */
+.fold .section__title { cursor: pointer; }
+.fold:not(.is-open) .fold__body { display: none; }
+.fold:not(.is-open) :is(.panel__head, .section__head) { margin-bottom: 0; }
+.fold.is-open .fold__toggle svg { transform: rotate(180deg); }
+.fold__side { display: flex; align-items: center; gap: 12px; }
+.fold.is-shaking { animation: shake 0.45s ease-in-out; border-color: var(--accent); }
+@keyframes shake { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-4px); } 35%, 75% { transform: translateX(4px); } 90% { transform: translateX(-2px); } }
+
 /* ---------- Посещения и защита ---------- */
 .visits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .site-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
