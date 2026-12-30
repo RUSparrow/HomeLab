@@ -602,13 +602,26 @@ button.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .fold:not(.is-open) :is(.panel__head, .section__head) { margin-bottom: 0; }
 .fold.is-open .fold__toggle svg { transform: rotate(180deg); }
 .fold__side { display: flex; align-items: center; gap: 12px; }
-.fold.is-shaking { animation: shake 0.45s ease-in-out; border-color: var(--accent); }
-@keyframes shake { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-4px); } 35%, 75% { transform: translateX(4px); } 90% { transform: translateX(-2px); } }
+.fold.is-shaking { animation: shake 0.6s ease-in-out; border-color: var(--accent); }
+@keyframes shake { 0%, 100% { transform: none; } 10%, 42%, 74% { transform: translateX(-11px) rotate(-0.5deg); } 26%, 58% { transform: translateX(11px) rotate(0.5deg); } 88% { transform: translateX(5px); } }
 
 /* ---------- Посещения и защита ---------- */
 .visits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .site-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .site-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
+button.site-chip { border: 0; color: inherit; font-family: inherit; }
+[data-visit] { cursor: pointer; }
+[data-visit]:is(:hover, .is-active) { background: var(--surface-3); }
+.visit-pop { position: fixed; z-index: 60; width: min(440px, calc(100vw - 24px)); max-height: 460px; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6); font-size: 0.84rem; }
+.visit-pop h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.visit-pop__one + .visit-pop__one { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.visit-pop .kv { grid-template-columns: 84px minmax(0, 1fr); margin: 6px 0; }
+.visit-pop .kv dd { overflow-wrap: anywhere; }
+.visit-pop code { font-family: var(--mono); font-size: 0.8rem; cursor: copy; }
+.visit-log { margin: 6px 0 0; padding: 0; list-style: none; }
+.visit-log li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; padding: 3px 0; overflow-wrap: anywhere; }
+.visit-log :is(time, i) { color: var(--text-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+.visit-log .is-action { color: var(--accent); }
 .site-chip b { color: var(--accent); font-weight: 600; }
 .site-chip i { font-style: normal; color: var(--text-faint); font-size: 0.74rem; }
 .vlist { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; margin-top: 10px; }

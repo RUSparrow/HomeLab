@@ -1087,7 +1087,7 @@ function setupFold(fold, openOnHover, onOpen) {
   fold.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse" || timer || waitLeave || fold.classList.contains("is-open")) return;
     fold.classList.add("is-shaking");
-    timer = setTimeout(() => { stop(); set(true); openedAt = Date.now(); }, 450);
+    timer = setTimeout(() => { stop(); set(true); openedAt = Date.now(); }, 600);
   });
   fold.addEventListener("pointerleave", () => { stop(); waitLeave = false; });
 }
@@ -1102,11 +1102,11 @@ const count = (n, one, few, many) => `${n} ${plural(n, [one, few, many])}`;
 
 function renderVisitors(v) {
   if (!v?.available) return `<article class="dcard"><p class="muted">Журнал шлюза недоступен: ${esc(v?.error || "нет данных")}</p></article>`;
-  const sites = v.sites.map((s) => `<span class="site-chip">${esc(s.name)} <b>${s.views}</b><i>${s.visitors} чел.</i></span>`).join("");
+  const sites = v.sites.map((s) => `<button type="button" class="site-chip" data-visit="site:${esc(s.name)}">${esc(s.name)} <b>${s.views}</b><i>${s.visitors} чел.</i></button>`).join("");
   const rows = v.people.map((p) => `
-    <div class="vrow">
+    <div class="vrow" data-visit="who:${esc(p.ip)} ${esc(p.browser)}" tabindex="0" role="button">
       <div><b>${esc(p.name || p.device)}</b><small>${esc(p.where)} · <code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></small></div>
-      <div class="vrow__sites">${esc(p.sites.join(", ") || "—")}<small>${count(p.views, "страница", "страницы", "страниц")} · ${esc(fmtAgo(p.last))}</small></div>
+      <div class="vrow__sites">${esc(p.sites.map((s) => s.name).join(", ") || "—")}<small>${count(p.views, "страница", "страницы", "страниц")} · ${esc(fmtAgo(p.last))}</small></div>
     </div>`).join("");
   return `
     <article class="dcard">
@@ -1118,6 +1118,90 @@ function renderVisitors(v) {
       <div class="vlist">${rows || '<p class="muted">За сутки никто не заходил</p>'}</div>
     </article>`;
 }
+
+/* Окошко с подробностями: кто, откуда, с чего и что делал. Мышью — при наведении, пальцем — по нажатию. */
+const hm = (t) => new Date(t * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+const WHERE = { "дом": "домашняя сеть", VPN: "через VPN", "интернет": "из интернета" };
+
+const visitWho = (p) => `
+  <h3>${esc(p.name || p.device)}</h3>
+  <dl class="kv">
+    <dt>Откуда</dt><dd>${esc(WHERE[p.where] || p.where)} · <code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></dd>
+    ${p.host ? `<dt>Провайдер</dt><dd>${esc(p.host)}</dd>` : ""}
+    <dt>Устройство</dt><dd>${esc(p.browser || p.device)}</dd>
+  </dl>`;
+
+const visitStay = (s) => `
+  <dl class="kv">
+    <dt>Когда</dt><dd>${hm(s.first)}${hm(s.first) === hm(s.last) ? "" : ` – ${hm(s.last)}`} · ${esc(fmtAgo(s.last))}</dd>
+    <dt>Открыто</dt><dd>${count(s.views, "страница", "страницы", "страниц")} · ${fmtBytes(s.bytes)}</dd>
+    ${s.ref ? `<dt>Пришёл с</dt><dd>${esc(s.ref)}</dd>` : ""}
+  </dl>
+  <ul class="visit-log">${s.log.map((l) => `<li${l.page ? "" : ' class="is-action"'}><time>${hm(l.time)}</time><span>${l.what === "/" ? "главная страница" : esc(l.what)}</span><i>${l.n > 1 ? `×${l.n}` : ""}</i></li>`).join("")}</ul>`;
+
+function visitDetails(id) {
+  const people = state.visits?.people || [];
+  if (id.startsWith("site:")) {
+    const name = id.slice(5);
+    const found = people.flatMap((p) => p.sites.filter((s) => s.name === name).map((s) => [p, s]));
+    return found.map(([p, s]) => `<section class="visit-pop__one">${visitWho(p)}${visitStay(s)}</section>`).join("");
+  }
+  const p = people.find((x) => `who:${x.ip} ${x.browser}` === id);
+  return p ? visitWho(p) + p.sites.map((s) => `<section class="visit-pop__one"><h3>${esc(s.name)}</h3>${visitStay(s)}</section>`).join("") : "";
+}
+
+function setupVisitPop() {
+  const pop = $("visit-pop"), box = $("visits");
+  let timer = 0, openId = "";
+  const hide = () => {
+    clearTimeout(timer);
+    pop.hidden = true;
+    openId = "";
+    box.querySelector(".is-active")?.classList.remove("is-active");
+  };
+  const show = (el) => {
+    const html = visitDetails(el.dataset.visit);
+    if (!html) return;
+    hide();
+    openId = el.dataset.visit;
+    el.classList.add("is-active");
+    pop.innerHTML = html;
+    pop.hidden = false;
+    pop.scrollTop = 0;
+    // Под строкой или над ней — где больше места; саму строку не закрывает, длинное прокручивается
+    const r = el.getBoundingClientRect(), gap = 18;
+    const below = innerHeight - r.bottom - gap, above = r.top - gap;
+    pop.style.maxHeight = "";
+    const under = pop.offsetHeight <= below || below >= above;
+    pop.style.maxHeight = `${Math.min(460, under ? below : above)}px`;
+    pop.style.top = `${under ? r.bottom + 6 : r.top - 6 - pop.offsetHeight}px`;
+    pop.style.left = `${Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12))}px`;
+  };
+  const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
+
+  box.addEventListener("pointerover", (event) => {
+    const el = event.target.closest("[data-visit]");
+    if (event.pointerType !== "mouse" || !el) return;
+    if (el.dataset.visit === openId) clearTimeout(timer); else later(() => show(el), 200);
+  });
+  box.addEventListener("pointerout", (event) => { if (event.pointerType === "mouse") later(hide, 250); });
+  pop.addEventListener("pointerenter", () => clearTimeout(timer)); // в окошко можно зайти мышью и прокрутить его
+  pop.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") later(hide, 250); });
+
+  document.addEventListener("click", (event) => {
+    const el = event.target.closest("#visits [data-visit]");
+    if (event.target.closest("#visit-pop, [data-copy]")) return;
+    if (!el) hide();
+    else if (el.dataset.visit !== openId) show(el);
+    else if (event.pointerType !== "mouse") hide();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hide();
+    if (event.key === "Enter" && event.target.matches?.("div[data-visit]")) show(event.target);
+  });
+  addEventListener("scroll", () => { if (openId) hide(); }, { passive: true });
+}
+setupVisitPop();
 
 // Флаг картинкой: Windows не рисует флаги-эмодзи. Место по IP примерное.
 const place = (g) => g ? `<small title="Примерно, по базе IP-адресов"><img class="flag" src="https://flagcdn.com/20x15/${esc(g.code)}.png" alt="">${esc([g.country, g.city].filter(Boolean).join(", "))}</small>` : "";
@@ -1173,6 +1257,7 @@ async function loadVisits() {
     const res = await fetch("/api/visits", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    state.visits = data.visits;
     patch(box, renderVisitors(data.visits) + renderGuard(data.fail2ban, data.visits?.bots));
   } catch (err) {
     patch(box, `<article class="dcard"><p class="muted">Нет данных: ${esc(err.message)}</p></article>`);

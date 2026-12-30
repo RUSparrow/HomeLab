@@ -1,19 +1,23 @@
 """Кто заходил на сайты за сутки (по журналу шлюза) и кого заблокировал fail2ban."""
 import ipaddress
+import os
 import re
+import socket
 import sqlite3
 import time
 from collections import defaultdict
 from datetime import datetime
 
-import docker
 import requests
 
 from app import lan
 from app.metrics import ttl_cache
 from app.settings import SERVER_IP
 
-GATEWAY = "websites"
+# Журнал шлюза берём из Loki, а не из Docker: там он переживает пересоздание контейнера
+LOKI = f"http://{os.getenv('HOST_GATEWAY', 'host.docker.internal')}:3100/loki/api/v1/query_range"
+GATEWAY_LOG = '{service_name="websites"} !~ `^172\\.26\\.0\\.1 .*"Python-urllib`'  # без проверок самого сервера
+PAGE = 5000  # больше строк за раз Loki не отдаёт
 F2B_DB = "/data/fail2ban/fail2ban.sqlite3"
 DAY = 86400
 
@@ -24,9 +28,8 @@ SITES = {
     "8097": "Передача",
 }
 
-# Новый формат шлюза — с портом сайта; старый (main) — без него.
-LINE = re.compile(r'^(\S+) (?:(\d+)|- \S+) \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) \S+ "[^"]*" "([^"]*)"')
-ASSET = re.compile(r"^/(api|static|assets|grafana/(api|public|avatar))/|^/version\.txt$|\.(js|css|map|png|jpe?g|svg|ico|webp|woff2?|json|wasm|mjs)(\?|$)")
+LINE = re.compile(r'^(\S+) (\d+) \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) (\d+) "([^"]*)" "([^"]*)"')
+ASSET = re.compile(r"^/(api|static|assets|grafana/(apis?|public|avatar))/|^/version\.txt$|\.(js|css|map|png|jpe?g|svg|ico|webp|woff2?|json|wasm|mjs)(\?|$)")
 BOT_UA = re.compile(r"bot|crawl|spider|scan|curl|wget|python|go-http|zgrab|censys|nmap|masscan|httpx|java/|libwww|^-$|^$", re.I)
 
 # Чужие секреты и дыры в чужих движках: таких адресов на сайтах нет, обычный гость их не откроет
@@ -56,19 +59,73 @@ def _device(ua: str) -> str:
     return "браузер"
 
 
-def _site(port: str | None, path: str) -> str:
+def _browser(ua: str) -> str:
+    """«Chrome 159 · iOS 27.2.1» из строки браузера."""
+    app = next((f"{name} {m[1]}" for name, rx in (
+        ("Edge", r"Edg\w*/(\d+)"), ("Opera", r"OPR/(\d+)"), ("Samsung Internet", r"SamsungBrowser/(\d+)"),
+        ("Firefox", r"(?:Firefox|FxiOS)/(\d+)"), ("Chrome", r"(?:Chrome|CriOS)/(\d+)"), ("Safari", r"Version/(\d+)"),
+    ) if (m := re.search(rx, ua))), "")
+    system = ""
+    if m := re.search(r"(?:iPhone OS|CPU OS) ([\d_]+)", ua):
+        system = "iOS " + m[1].replace("_", ".")
+    elif m := re.search(r"Android ([\d.]+)(?:; ([^;)]{2,}))?", ua):
+        system = f"Android {m[1]}" + (f" ({m[2]})" if m[2] else "")
+    elif "Windows NT 10" in ua:
+        system = "Windows 10/11"
+    elif "Macintosh" in ua:
+        system = "macOS"
+    elif "Linux" in ua:
+        system = "Linux"
+    return " · ".join(filter(None, (app, system)))
+
+
+_hosts = {}
+
+
+def _host(ip: str) -> str:
+    """Имя адреса у провайдера (85-253-164-200.ip.elisa.ee) — обычный DNS, без сторонних сервисов."""
+    if ip not in _hosts:
+        try:
+            _hosts[ip] = socket.gethostbyaddr(ip)[0]
+        except OSError:
+            _hosts[ip] = ""
+    return _hosts[ip]
+
+
+OWN_REF = re.compile(r"^https?://(spalab\.duckdns\.org|192\.168\.|[\w-]+\.tail\w+\.ts\.net)")
+ACTIONS = (("8095", "/api/scan", "отправил файл на проверку"), ("8096", "/swipe", "оценил фильм"))
+
+
+def _action(port: str, method: str, path: str) -> str:
+    return next((text for p, part, text in ACTIONS if p == port and part in path), f"{method} {path}"[:80])
+
+
+def _gateway_log() -> list[str]:
+    lines, start = [], (int(time.time()) - DAY) * 10**9
+    while True:
+        res = requests.get(LOKI, timeout=10, params={"query": GATEWAY_LOG, "start": start, "end": time.time_ns(),
+                                                     "limit": PAGE, "direction": "forward"})
+        res.raise_for_status()
+        page = sorted((v for s in res.json()["data"]["result"] for v in s["values"]), key=lambda v: int(v[0]))
+        lines += [v[1] for v in page]
+        if len(page) < PAGE:
+            return lines
+        start = int(page[-1][0]) + 1
+
+
+def _site(port: str, path: str) -> str:
     if port == "8080" and path.startswith("/grafana"):
         return "Grafana"
     if port == "8080" and path.startswith("/network"):
         return "Сеть"
-    return SITES.get(port or "", "")
+    return SITES.get(port, "")
 
 
 @ttl_cache(60)
 def visits() -> dict:
     try:
-        raw = docker.from_env().containers.get(GATEWAY).logs(since=int(time.time()) - DAY, stderr=False)
-    except Exception as exc:
+        lines = _gateway_log()
+    except (requests.RequestException, ValueError, KeyError) as exc:
         return {"available": False, "error": str(exc)}
 
     net = lan.status()
@@ -79,12 +136,13 @@ def visits() -> dict:
     bots = defaultdict(lambda: {"requests": 0, "last": 0, "path": "", "probe": False, "known": False, "script": False, "sites": set()})
     site_views = defaultdict(int)
     site_people = defaultdict(set)
+    stays = {}  # (кто, сайт) → всё о визите: время, объём, откуда пришёл, что открывал и делал
 
-    for line in raw.decode("utf-8", "replace").splitlines():
+    for line in lines:
         m = LINE.match(line)
         if not m:
             continue
-        ip, port, ts, method, path, status, ua = m.groups()
+        ip, port, ts, method, path, status, size, ref, ua = m.groups()
         when = int(datetime.strptime(ts, "%d/%b/%Y:%H:%M:%S %z").timestamp())
         where, script = _where(ip), bool(BOT_UA.search(ua))
         if ip in (own_ip, SERVER_IP):
@@ -105,13 +163,27 @@ def visits() -> dict:
         if script or port in ("80", "443"):  # свои скрипты; короткие адреса — лишь редиректы
             continue
         key = (ip, ua)
+        site = _site(port, path)
+        stay = stays.setdefault((key, site), {"first": when, "last": when, "bytes": 0, "ref": "", "log": []})
+        stay["last"] = when
+        stay["bytes"] += int(size)
+        path = path.split("?")[0]  # в параметрах бывают личные данные
+        page = method == "GET" and int(status) < 400 and not ASSET.search(path)
+        if page and ref != "-" and not OWN_REF.match(ref):
+            stay["ref"] = stay["ref"] or ref.split("?")[0][:80]
+        if page or (method not in ("GET", "HEAD", "OPTIONS") and not path.startswith("/grafana/")):
+            what = path[:80] if page else _action(port, method, path)
+            log = stay["log"]
+            if log and log[-1]["what"] == what:  # подряд одно и то же — одной строкой
+                log[-1].update(time=when, n=log[-1]["n"] + 1)
+            else:
+                log.append({"time": when, "what": what, "page": page, "n": 1})
         if ASSET.search(path):
             assets[key].add(when)  # настоящий браузер подгружает стили и скрипты, сканер — нет
             continue
         if method != "GET" or int(status) >= 400:
             continue
-        site = _site(port, path)
-        p = people.setdefault(key, {"ip": ip, "where": where, "device": _device(ua), "name": names.get(ip, ""),
+        p = people.setdefault(key, {"ip": ip, "where": where, "device": _device(ua), "browser": _browser(ua), "name": names.get(ip, ""),
                                     "views": 0, "last": 0, "times": set(), "sites": defaultdict(int)})
         p["views"] += 1
         p["times"].add(when)
@@ -144,9 +216,12 @@ def visits() -> dict:
         if ip in bots and not (bots[ip]["probe"] or bots[ip]["script"]):
             del bots[ip]
 
-    plist = sorted(people.values(), key=lambda p: -p["last"])
-    for p in plist:
-        p["sites"] = [s for s, _ in sorted(p["sites"].items(), key=lambda kv: -kv[1])]
+    shown = sorted(people.items(), key=lambda kv: -kv[1]["last"])
+    for key, p in shown:
+        p["host"] = _host(p["ip"]) if p["where"] == "интернет" else ""
+        p["sites"] = [{"name": s, "views": n, **stays[key, s], "log": stays[key, s]["log"][:-31:-1]}
+                      for s, n in sorted(p["sites"].items(), key=lambda kv: -kv[1])]
+    plist = [p for _, p in shown]
     blist = sorted(({"ip": ip, **b, "sites": sorted(b["sites"])} for ip, b in bots.items()), key=lambda b: -b["requests"])
     geo = _locate([b["ip"] for b in blist[:15]])
     for b in blist[:15]:
