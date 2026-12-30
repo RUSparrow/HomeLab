@@ -1105,7 +1105,7 @@ function renderBan(b) {
         <div class="vrow">
           <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code>${place(b.geo)}</div>
           <div>${b.active ? `<span class="badge badge--${cls}">${label}</span>` : '<span class="badge badge--off">отпущен</span>'}
-            <small>${esc(fmtAgo(b.time))}${next ? ` · в следующий раз: ${next}` : ""}</small></div>
+            <small>${esc(b.where)} · ${esc(fmtAgo(b.time))}${next ? ` · в следующий раз: ${next}` : ""}</small></div>
         </div>`;
 }
 
@@ -1116,7 +1116,7 @@ function renderGuard(f, bots) {
         <dt>Банов за сутки</dt><dd>${f.bans_24h} · ${count(f.ips_24h, "адрес", "адреса", "адресов")}</dd>
       </dl>
       <div class="vlist">${f.list.map(renderBan).join("") || '<p class="muted">За сутки никого</p>'}</div>
-      ${f.black ? `<div class="dcard__head dcard__head--sub"><div class="dcard__title"><span>Чёрный список SSH</span></div>
+      ${f.black ? `<div class="dcard__head dcard__head--sub"><div class="dcard__title"><span>Чёрный список</span></div>
         <span class="dcard__sub">${count(f.black, "адрес", "адреса", "адресов")}${f.black > f.blacklist.length ? ` · последние ${f.blacklist.length}` : ""}</span></div>
       <div class="vlist">${f.blacklist.map(renderBan).join("")}</div>` : ""}`
     : `<p class="muted">База fail2ban недоступна: ${esc(f?.error || "нет данных")}</p>`;
@@ -1134,7 +1134,7 @@ function renderGuard(f, bots) {
         </div>`).join("")}</div>` : "";
   return `
     <article class="dcard">
-      <div class="dcard__head"><div class="dcard__title"><span>Fail2ban · SSH</span></div></div>
+      <div class="dcard__head"><div class="dcard__title"><span>Fail2ban · SSH и сайты</span></div></div>
       ${f2b}${b}
     </article>`;
 }

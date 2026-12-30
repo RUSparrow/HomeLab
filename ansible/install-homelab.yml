@@ -187,12 +187,19 @@
     - name: Безопасность — fail2ban и его экспортёр для Prometheus
       tags: [security]
       block:
-        - name: Правила fail2ban (SSH)
+        - name: Папки банов и журнала взломщиков (сайты)
+          ansible.builtin.file: { path: "/var/lib/homelab-gateway/{{ item }}", state: directory, mode: "0755" }
+          loop: [bans, log]
+
+        - name: Журнал взломщиков есть (без него fail2ban не запустится)
+          ansible.builtin.copy: { content: "", dest: /var/lib/homelab-gateway/log/bad-guests.log, force: false, mode: "0644" }
+
+        - name: Правила fail2ban (SSH и сайты)
           ansible.builtin.copy:
             src: "{{ homelab_path }}/security/fail2ban/{{ item }}"
             dest: "/etc/fail2ban/{{ item }}"
             mode: "0644"
-          loop: [jail.local, fail2ban.local]
+          loop: [jail.local, fail2ban.local, filter.d/site-guard.conf, action.d/site-ban.conf]
           notify: restart fail2ban
 
         - name: Папка настроек службы fail2ban

@@ -170,15 +170,17 @@ def fail2ban() -> dict:
 
     facts = []
     for jail in sorted(banned_now):
-        name = "SSH" if jail == "sshd" else jail
+        name = {"sshd": "SSH", "site-attack": "Сайты, взлом", "site-scan": "Сайты, сканеры"}.get(jail, jail)
+        rule = ("1 попытка → чёрный список" if jail == "site-attack" else
+                f"{int(max_retry.get(jail, 0))} попыток → бан на {int(ban_time.get(jail, 0)) // 60} мин, повтор → сутки, дальше чёрный список")
         facts += [
             [f"{name}: забанено сейчас", _fmt_int(banned_now[jail])],
             [f"{name}: банов всего", _fmt_int(banned_total.get(jail, 0))],
             [f"{name}: неудачных входов", f"{_fmt_int(failed_total.get(jail, 0))} (сейчас {_fmt_int(failed_now.get(jail, 0))})"],
-            [f"{name}: правило", f"{int(max_retry.get(jail, 0))} попыток → бан на {int(ban_time.get(jail, 0)) // 60} мин, повтор → сутки, дальше чёрный список"],
+            [f"{name}: правило", rule],
         ]
     total_now = sum(banned_now.values())
-    summary = (f"Защищает SSH · сейчас забанено {_fmt_int(total_now)} · всего {_fmt_int(sum(banned_total.values()))}"
+    summary = (f"Защищает SSH и сайты · сейчас забанено {_fmt_int(total_now)} · всего {_fmt_int(sum(banned_total.values()))}"
                if "sshd" in banned_now else f"Тюрем: {len(banned_now)} · забанено {_fmt_int(total_now)}")
     return {"level": "ok", "summary": summary, "facts": facts}
 

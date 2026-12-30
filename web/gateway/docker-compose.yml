@@ -36,6 +36,9 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./tls.conf:/etc/nginx/conf.d/00-tls.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      - ./guard.inc:/etc/nginx/guard.inc:ro
+      - /var/lib/homelab-gateway/bans:/etc/nginx/bans:ro      # баны fail2ban: файл = адрес
+      - /var/lib/homelab-gateway/log:/var/log/homelab         # попытки взлома, читает fail2ban
     # Grafana слушает порт на хосте — шлюз ходит к ней через адрес хоста
     extra_hosts:
       - "host.docker.internal:host-gateway"

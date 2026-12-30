@@ -30,7 +30,8 @@ ASSET = re.compile(r"^/(api|static|assets|grafana/(api|public|avatar))/|^/versio
 BOT_UA = re.compile(r"bot|crawl|spider|scan|curl|wget|python|go-http|zgrab|censys|nmap|masscan|httpx|java/|libwww|^-$|^$", re.I)
 
 # Чужие секреты и дыры в чужих движках: таких адресов на сайтах нет, обычный гость их не откроет
-PROBE = re.compile(r"/\.(env|git|aws|ssh|svn|vscode)\b|/wp-|/wordpress|\.php\b|/cgi-bin|phpmyadmin|/env\.js", re.I)
+PROBE = re.compile(r"/\.(env|git|aws|ssh|svn|vscode|npmrc|htpasswd|docker|kube)|/env\.js|/id_rsa|/credentials|/secrets?\."
+                   r"|/wp-|/wordpress|\.php\b|/cgi-bin|phpmyadmin", re.I)  # те же, что в web/gateway/nginx.conf
 # Сканеры, которые честно представляются
 KNOWN = re.compile(r"Censys|Palo Alto Networks|Shodan|InternetMeasurement|Shadowserver|zgrab|l9explore|Expanse", re.I)
 
@@ -189,14 +190,14 @@ def fail2ban() -> dict:
         con = sqlite3.connect(f"file:{F2B_DB}?mode=ro", uri=True, timeout=2)
         now = int(time.time())
         # bips — последний бан каждого адреса и какой он по счёту
-        rows = con.execute("SELECT ip, timeofban, bantime, bancount FROM bips WHERE timeofban >= ? OR timeofban + bantime > ? "
+        rows = con.execute("SELECT ip, timeofban, bantime, bancount, jail FROM bips WHERE timeofban >= ? OR timeofban + bantime > ? "
                            "ORDER BY timeofban DESC", (now - DAY, now)).fetchall()
         bans_24h, ips_24h = con.execute("SELECT COUNT(*), COUNT(DISTINCT ip) FROM bans WHERE timeofban >= ?", (now - DAY,)).fetchone()
         con.close()
     except Exception as exc:
         return {"available": False, "error": str(exc)}
-    bans = [{"ip": ip, "time": t, "count": n, "active": t + length > now,
-             "step": "hour" if length < DAY else "day" if length < 365 * DAY else "black"} for ip, t, length, n in rows]
+    bans = [{"ip": ip, "time": t, "count": n, "where": "SSH" if jail == "sshd" else "сайты", "active": t + length > now,
+             "step": "hour" if length < DAY else "day" if length < 365 * DAY else "black"} for ip, t, length, n, jail in rows]
     black = [b for b in bans if b["step"] == "black"]
     recent = [b for b in bans if b["step"] != "black"]
     shown = recent[:40] + black[:40]

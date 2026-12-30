@@ -13,3 +13,28 @@ ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.17.0.0/16
 enabled = true
 port = ssh
 backend = systemd
+
+# Сайты, открытые в интернет. Бан с первой попытки закрывает и сайты, и SSH.
+[site-attack]
+# Искал пароли, ключи и дыры (/.env, /.git, wp-…, .php) → сразу чёрный список
+enabled = true
+backend = auto
+filter = site-guard[kind=attack]
+logpath = /var/lib/homelab-gateway/log/bad-guests.log
+maxretry = 1
+bantime = 87600h
+bantime.increment = false
+ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.16.0.0/12 100.64.0.0/10
+action = nftables[type=allports]
+         site-ban
+
+[site-scan]
+# Известный сканер интернета (Censys, Palo Alto) → час, сутки, чёрный список
+enabled = true
+backend = auto
+filter = site-guard[kind=scan]
+logpath = /var/lib/homelab-gateway/log/bad-guests.log
+maxretry = 1
+ignoreip = 127.0.0.1/8 ::1 192.168.0.0/24 172.16.0.0/12 100.64.0.0/10
+action = nftables[type=allports]
+         site-ban
