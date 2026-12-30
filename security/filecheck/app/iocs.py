@@ -24,6 +24,16 @@ BENIGN_HOSTS = re.compile(
     r"notepad-plus-plus\.org|python\.org|schemas\.android\.com|ns\.adobe\.com|example\.(com|org)|"
     r"openssl\.org|sqlite\.org|github\.com/(?!.*raw)|wixtoolset\.org|qt\.io|gstatic\.com|chromium\.org)$", re.I)
 
+# Сам сайт file.io, а не кусок другого имени: в Qt6Core.dll есть «qt.core.qrandomaccessasyncfile.ioring»
+FILE_IO = r"(?:(?<![\w.-])|(?<=\bwww\.))file\.io\b"
+
+# Короткие имена команд PowerShell считаем только вместе с их синтаксисом: сами буквы «iwr» и «iex»
+# случайно встречаются в сжатых данных любого большого архива
+DOWNLOAD = re.compile(r"DownloadString|DownloadData|Invoke-WebRequest|\biwr[ \t]+(?:-[a-z]|[\"'$(]|https?:|[\w-]+\.[\w.-]+/)|"
+                      r"Net\.WebClient|curl\s|wget\s", re.I)
+EXECUTE = re.compile(r"Invoke-Expression|\|[ \t]*iex\b|\bIEX[ \t]*[(\"'$&]|Start-Process|-ExecutionPolicy\s+Bypass|"
+                     r"\[scriptblock\]::Create", re.I)
+
 # (категория, баллы, заголовок, пояснение, шаблоны). Пути — как пишут стилеры (обычно с \\).
 MARKERS = [
     ("browser", 12, "Ищет сохранённые пароли и куки браузеров",
@@ -56,7 +66,7 @@ MARKERS = [
     ("exfil", 15, "Отправляет данные через Telegram-бота или файлообменник",
      "Адрес api.telegram.org, вебхук или файлообменник внутри программы — частый канал, по которому уходят украденные данные.",
      [r"api\.telegram\.org", r"pastebin\.com/raw", r"gist\.githubusercontent\.com", r"transfer\.sh",
-      r"gofile\.io", r"anonfiles", r"file\.io", r"ngrok\.(io|app)", r"rentry\.co", r"paste\.ee", r"hastebin"]),
+      r"gofile\.io", r"anonfiles", FILE_IO, r"ngrok\.(io|app)", r"rentry\.co", r"paste\.ee", r"hastebin"]),
     ("miner", 30, "Признаки скрытого майнера",
      "Пул майнинга или XMRig внутри: программа будет нагружать процессор и видеокарту ради чужой криптовалюты.",
      [r"stratum\+tcp://", r"stratum\+ssl://", r"\bxmrig\b", r"--donate-level", r"cryptonight", r"nicehash",
@@ -143,8 +153,8 @@ def extract(text: str) -> dict:
                 hits.append(m.group()[:120])
         if hits:
             markers.append({"cat": cat, "points": pts, "title": title, "explain": expl, "evidence": hits[:6]})
-    dl = re.search(r"DownloadString|DownloadData|Invoke-WebRequest|\biwr\b|Net\.WebClient|curl\s|wget\s", text, re.I)
-    run_it = re.search(r"Invoke-Expression|\bIEX\b|\|\s*iex|Start-Process|-ExecutionPolicy\s+Bypass|\[scriptblock\]::Create", text, re.I)
+    dl = DOWNLOAD.search(text)
+    run_it = EXECUTE.search(text)
     if dl and run_it:
         markers.append({"cat": "dlexec", "points": 30, "title": "Скачивает код из интернета и сразу выполняет его",
                         "explain": "Классический загрузчик: сам файл почти пустой, а настоящая программа приходит с сервера "

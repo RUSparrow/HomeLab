@@ -212,12 +212,35 @@ SUSPICIOUS_IMPORTS = [
 ]
 
 
+_roots = None
+
+
+def trusted_roots():
+    """Корневые сертификаты Microsoft. signify 0.7 бросает загрузку списка на первом корне с новым
+    алгоритмом (ML-DSA), и дальше у честных подписей «нет издателя» — поэтому такие корни пропускаем."""
+    global _roots
+    if _roots is None:
+        import mscerts
+        from asn1crypto import pem
+        from signify.authenticode.authroot import CertificateTrustList
+        from signify.x509 import Certificate, CertificateStore
+        good, skipped = [], 0
+        for _, _, der in pem.unarmor(Path(mscerts.where()).read_bytes(), multiple=True):
+            try:
+                good.append(Certificate.from_der(der))
+            except Exception:
+                skipped += 1
+        _roots = CertificateStore(good, trusted=True, ctl=CertificateTrustList.from_stl_file())
+        log(f"корневых сертификатов: {len(good)}, пропущено с неизвестным алгоритмом: {skipped}")
+    return _roots
+
+
 def signature(path):
     from signify.authenticode import SignedPEFile, AuthenticodeVerificationResult as R
     try:
         with open(path, "rb") as f:
             pe = SignedPEFile(f)
-            status, err = pe.explain_verify()
+            status, err = pe.explain_verify(trusted_certificate_store=trusted_roots())
             signer = issuer = None
             for sd in pe.signed_datas:
                 si = sd.signer_info
@@ -230,8 +253,8 @@ def signature(path):
         return {"signed": False, "valid": False, "error": str(e)[:200]}
     if status == R.NOT_SIGNED:
         return {"signed": False, "valid": False}
-    # COUNTERSIGNER_ERROR — подпись верна, но отметку времени с новым алгоритмом signify не проверяет
-    valid = status in (R.OK, R.COUNTERSIGNER_ERROR)
+    # Только OK. При COUNTERSIGNER_ERROR signify останавливается до проверки издателя: так прошла бы и самодельная подпись
+    valid = status == R.OK
     cn = re.search(r"CN=((?:\\.|[^,])+)", signer or "")
     return {"signed": True, "valid": valid, "status": status.name, "error": "" if valid else str(err)[:200],
             "signer": (cn.group(1).replace("\\", "") if cn else signer), "subject": signer, "issuer": issuer}
@@ -430,6 +453,9 @@ def walk(outdir):
 
 
 # ---------- capa (уровень «Глубокая») ----------
+# Память «писать и выполнять» берут и JIT, и распаковщики видео; capa кладёт это правило в process/inject,
+# но внедрение в чужой процесс — это другие правила той же группы
+CAPA_NS = {"allocate or change RWX memory": "load-code"}
 CAPA_GROUPS = [
     ("collection/keylog", 25, "Записывает нажатия клавиш (кейлоггер)"),
     ("collection/screenshot", 10, "Делает снимки экрана"),
@@ -467,7 +493,7 @@ def capa(path, timeout):
     groups = {}
     for name, r in data.get("rules", {}).items():
         meta = r.get("meta", {})
-        ns = meta.get("namespace") or ""
+        ns = CAPA_NS.get(name) or meta.get("namespace") or ""
         if meta.get("lib") or ns.startswith("internal") or not ns:
             continue
         for prefix, pts, title in CAPA_GROUPS:
@@ -637,7 +663,11 @@ def analyze(job):
         # Заглушки установщиков (то, что распаковали) одинаковы у всех — смотрим сами программы, крупные и подозрительные первыми
         candidates = [n for n in nodes if n["type"].startswith(("PE32", "ELF")) and n["size"] <= 20 * 1024**2 and "archive" not in n
                       and "$PLUGINSDIR" not in n["path"]]   # стандартные плагины NSIS (System.dll) — не программа автора
-        candidates.sort(key=lambda n: (-sum(f["points"] for f in n["findings"]), -n["size"]))
+        for n in candidates:
+            score.discount_signed(n)
+        # При равных баллах сначала неподписанные: библиотеки Qt и VLC известны, а программа автора — нет
+        candidates.sort(key=lambda n: (-sum(f["points"] for f in n["findings"]),
+                                       bool((n.get("signature") or {}).get("valid")), -n["size"]))
         capa_ver = run(["capa", "--version"], timeout=60)[1].strip()
         # capa однопоточный и медленный: три программы параллельно (у воркера 3 ядра), до 4 минут каждая
         left = JOB_DEADLINE - (time.time() - start)
