@@ -59,6 +59,7 @@ DOCKER_DESCRIPTIONS = {
     "ts-tent": "Tailscale Funnel: сайт «Тент Б» (:8087) в интернет, tent.*.ts.net",
     "matchbox": "Мэтчбокс (:8096): виш-лист фильмов и сериалов, свайпы вместе",
     "transfer": "Передача файлов (:8097): по ссылке через сервер или напрямую между устройствами",
+    "ts-send": "Tailscale Funnel: передача файлов (:8097) в интернет, send.*.ts.net",
     "ts-matchbox": "Tailscale Funnel: Мэтчбокс (:8096) в интернет, matchbox.*.ts.net",
     "textcheck-api": "Формы слов и эстонская орфография (Vabamorf)",
     "website": "Веб-сайт",
@@ -94,6 +95,7 @@ LINK_OVERRIDES = {
     "ts-line": (f"https://line.{TS_NET}", None),
     "ts-furgon": (f"https://furgon.{TS_NET}", None),
     "ts-tent": (f"https://tent.{TS_NET}", None),
+    "ts-send": (f"https://send.{TS_NET}", None),
     "ts-matchbox": (f"https://matchbox.{TS_NET}", None),
     # Группа простая, бот в ней не админ — приглашение не создать, ведём в чат бота.
     "autodealfinder": ("https://t.me/AutoDealFinderBot", None),

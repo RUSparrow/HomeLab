@@ -1,6 +1,7 @@
 name: transfer
 
 # Передача файлов (:8097, короткий адрес /send): по ссылке через сервер или напрямую между браузерами.
+# Открыта всем в интернете: https://send.tail360cae.ts.net (контейнер ts-send).
 # Файлы — на дисках медиатеки (/mnt/media/.transfer), удаляются сами по сроку хранения.
 services:
   transfer:
@@ -9,9 +10,9 @@ services:
     environment:
       - MAX_FILE_GB=20
       - MAX_TOTAL_GB=50
+      - PUBLIC_URL=https://send.tail360cae.ts.net   # адрес в готовых ссылках
     volumes:
       - /mnt/media/.transfer:/data
-      - ./web:/web:ro            # страница: правки видны без пересборки
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -23,6 +24,19 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Выход в интернет через Tailscale Funnel, как ts-matchbox: порты на роутере не открыты.
+  # Первый вход: ссылка в `docker logs ts-send`.
+  ts-send:
+    image: tailscale/tailscale:stable
+    container_name: ts-send
+    network_mode: host
+    restart: unless-stopped
+    environment: { TS_USERSPACE: "true", TS_STATE_DIR: /var/lib/tailscale, TS_SERVE_CONFIG: /serve.json, TS_HOSTNAME: send }
+    volumes:
+      - ./data/tailscale:/var/lib/tailscale
+      - ./tailscale-serve.json:/serve.json:ro
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
 
 # Своей сети не заводим: шлюз уже подключён к сети Server Monitor
 networks:

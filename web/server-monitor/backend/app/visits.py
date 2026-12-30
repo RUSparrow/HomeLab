@@ -93,7 +93,8 @@ def _host(ip: str) -> str:
 
 
 OWN_REF = re.compile(r"^https?://(spalab\.duckdns\.org|192\.168\.|[\w-]+\.tail\w+\.ts\.net)")
-ACTIONS = (("8095", "/api/scan", "отправил файл на проверку"), ("8096", "/swipe", "оценил фильм"))
+ACTIONS = (("8095", "/api/scan", "отправил файл на проверку"), ("8096", "/swipe", "оценил фильм"),
+           ("8097", "/files/", "загружает файл"), ("8097", "/unlock", "ввёл пароль"), ("8097", "/api/transfers", "создал или удалил ссылку"))
 
 
 def _action(port: str, method: str, path: str) -> str:

@@ -5,19 +5,29 @@ const PART = 32 << 20;             // кусок загрузки на серв�
 const CHUNK = 64 << 10;            // кусок WebRTC: столько принимает любой браузер
 const WINDOW = 8 << 20;            // напрямую: столько отправляем вперёд, пока получатель не записал
 const IN_MEMORY = 1 << 30;         // напрямую без записи сразу на диск (Safari, Firefox, телефоны)
-let maxFile = 20 * 2 ** 30;
+let limits = { file: 20 * 2 ** 30, public: "" };   // public — адрес сайта в интернете
+
+// Язык: выбранный раньше, иначе первый подходящий из языков браузера, иначе английский
+let lang = localStorage.getItem("lang");
+if (!LANGS[lang]) lang = navigator.languages.map((l) => l.slice(0, 2)).find((l) => LANGS[l]) || "en";
+const t = (key, vars = {}) => TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+document.documentElement.lang = lang;
+document.title = t("title");
+document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+document.querySelectorAll("[data-label]").forEach((e) => { e.ariaLabel = t(e.dataset.label); });
+$("lang").replaceChildren(...Object.entries(LANGS).map(([k, name]) => new Option(name, k, false, k === lang)));
+$("lang").onchange = () => { localStorage.setItem("lang", $("lang").value); location.reload(); };
 
 document.querySelectorAll(".lab-nav [data-port]:not([aria-current])").forEach((a) => {
   a.href = `${location.protocol}//${location.hostname}:${a.dataset.port}${a.dataset.path || "/"}`;
 });
 
 function size(n) {
-  const u = ["Б", "КБ", "МБ", "ГБ"];
   let i = 0;
-  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return `${n.toFixed(i && n < 10 ? 1 : 0).replace(".", ",")} ${u[i]}`;
+  while (n >= 1024 && i < 3) { n /= 1024; i++; }
+  return `${n.toLocaleString(lang, { maximumFractionDigits: i && n < 10 ? 1 : 0 })} ${t(`u${i}`)}`;
 }
-const when = (t) => new Date(t * 1000).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const when = (at) => new Date(at * 1000).toLocaleString(lang, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function el(tag, props = {}, ...children) {
@@ -30,9 +40,10 @@ const row = (name, meta, ...rest) => el("li", {}, el("span", { className: "name"
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof body.detail === "string" ? body.detail : `Ошибка ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(reason(r.status, body.detail)), { status: r.status });
   return body;
 }
+const reason = (status, d) => d?.code ? t(`err_${d.code}`, { size: size(d.size) }) : t("err", { status });
 const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // Полоса, проценты, скорость и сколько осталось
@@ -47,8 +58,13 @@ function progress(bar, note, total) {
     const speed = (done - marks[0][1]) / Math.max(0.2, (now - marks[0][0]) / 1000);
     const left = speed > 0 ? (total - done) / speed : 0;
     bar.firstElementChild.style.width = `${total ? done / total * 100 : 100}%`;
-    note.textContent = `${size(done)} из ${size(total)}` + (speed > 0 && done < total
-      ? ` · ${size(speed)}/с · осталось ${left < 60 ? "меньше минуты" : left < 3600 ? `${Math.round(left / 60)} мин` : `${(left / 3600).toFixed(1).replace(".", ",")} ч`}` : "") + extra;
+    const parts = [t("of", { done: size(done), total: size(total) })];
+    if (speed > 0 && done < total) {
+      parts.push(t("perSec", { size: size(speed) }), left < 60 ? t("leftMin") : left < 3600 ? t("leftMins", { n: Math.round(left / 60) })
+        : t("leftHours", { n: (left / 3600).toLocaleString(lang, { maximumFractionDigits: 1 }) }));
+    }
+    if (extra) parts.push(extra);
+    note.textContent = parts.join(" · ");
   };
 }
 
@@ -67,16 +83,15 @@ let files = [];
 function showPicked() {
   $("picked").hidden = !files.length;
   $("picked").replaceChildren(...files.map((f, i) => row(f.name, size(f.size),
-    el("button", { type: "button", className: "x", textContent: "✕", ariaLabel: `Убрать ${f.name}`, onclick: () => { files.splice(i, 1); showPicked(); } }))));
-  const big = files.find((f) => f.size > maxFile);
-  fail(big && `«${big.name}» больше ${size(maxFile)}`);
+    el("button", { type: "button", className: "x", textContent: "✕", ariaLabel: t("remove", { name: f.name }), onclick: () => { files.splice(i, 1); showPicked(); } }))));
+  const big = files.find((f) => f.size > limits.file);
+  fail(big && t("err_name", { name: big.name, size: size(limits.file) }));
   $("go").disabled = !files.length || !!big;
 }
 function fail(text) { $("error").hidden = !text; $("error").textContent = text || ""; }
 
 function setupHome() {
   $("home").hidden = false;
-  document.querySelector(".lab-nav").hidden = false;
   const add = (list) => { files.push(...list); showPicked(); };
   $("file").onchange = (e) => { add(e.target.files); e.target.value = ""; };
   const drop = $("drop");
@@ -92,11 +107,11 @@ function setupHome() {
   $("copy").onclick = async () => {
     $("link").select();
     await navigator.clipboard.writeText($("link").value);
-    $("copy").textContent = "Скопировано";
-    setTimeout(() => { $("copy").textContent = "Скопировать"; }, 1500);
+    $("copy").textContent = t("copied");
+    setTimeout(() => { $("copy").textContent = t("copy"); }, 1500);
   };
   $("again").onclick = () => { stopWork(); files = []; showPicked(); };
-  api("/api/limits").then((l) => { maxFile = l.file; document.querySelector(".drop__hint").textContent = `Можно несколько, каждый до ${size(maxFile)}`; });
+  $("pickHint").textContent = t("pickHint", { size: size(limits.file) });
   showMine();
 }
 
@@ -104,10 +119,10 @@ let cancel = () => {};             // что остановить кнопкой
 function startWork(title) {
   $("form").hidden = true;
   $("work").hidden = false;
-  $("linkRow").hidden = $("bar").hidden = true;
+  $("linkRow").hidden = $("homeLink").hidden = $("bar").hidden = true;
   $("workTitle").textContent = title;
   $("workNote").textContent = "";
-  $("again").textContent = "Отменить";
+  $("again").textContent = t("cancel");
   busy = true;
   keepAwake(true);
 }
@@ -118,9 +133,12 @@ function stopWork() {
   $("work").hidden = true;
   busy = awake = false;
 }
-function showLink(url) {
+// Ссылка — всегда на адрес в интернете; дома показываем и местный, он быстрее
+function showLink(path) {
   $("linkRow").hidden = false;
-  $("link").value = url;
+  $("link").value = (limits.public || location.origin) + path;
+  $("homeLink").hidden = !limits.public || limits.public === location.origin;
+  $("homeLink").replaceChildren(`${t("homeLink")} `, el("a", { href: path, textContent: location.origin + path }));
 }
 
 // ---------- Отправка через сервер ----------
@@ -132,20 +150,20 @@ function putPart(url, key, blob, onprogress, signal) {
     x.responseType = "json";
     x.upload.onprogress = (e) => onprogress(e.loaded);
     x.onload = () => resolve({ status: x.status, body: x.response || {} });
-    x.onerror = x.onabort = () => reject(new Error("Нет связи"));
+    x.onerror = x.onabort = () => reject(new Error("offline"));
     signal.addEventListener("abort", () => x.abort());
     x.send(blob);
   });
 }
 
 async function sendServer() {
-  startWork("Загружаю на сервер…");
+  startWork(t("uploading"));
   const stop = new AbortController();
   const list = files.slice(), total = list.reduce((s, f) => s + f.size, 0);
-  const t = await api("/api/transfers", json({
+  const { id, key } = await api("/api/transfers", json({
     files: list.map((f) => ({ name: f.name, size: f.size })), hours: +$("hours").value, password: $("password").value,
   }));
-  const remove = () => fetch(`/api/transfers/${t.id}`, { method: "DELETE", headers: { "X-Key": t.key } });
+  const remove = () => fetch(`/api/transfers/${id}`, { method: "DELETE", headers: { "X-Key": key } });
   cancel = () => { stop.abort(); remove(); };
   const show = progress($("bar"), $("workNote"), total);
   let before = 0;
@@ -154,17 +172,17 @@ async function sendServer() {
     while (at < f.size) {
       let r;
       try {
-        r = await putPart(`/api/transfers/${t.id}/files/${n}?offset=${at}`, t.key, f.slice(at, at + PART), (sent) => show(before + at + sent), stop.signal);
+        r = await putPart(`/api/transfers/${id}/files/${n}?offset=${at}`, key, f.slice(at, at + PART), (sent) => show(before + at + sent), stop.signal);
       } catch { r = { status: 0, body: {} }; }
       if (stop.signal.aborted) return;
       if (r.status === 200) { at = r.body.have; fails = 0; continue; }
       if (r.status === 409 && r.body.have !== at) { at = r.body.have; continue; }
       // Связь пропала или сервер перезапускается — ждём и продолжаем с того же места
-      if (r.status && r.status !== 409 && r.status < 502) throw new Error(r.body.detail || `Ошибка ${r.status}`);
-      if (r.status === 507) throw new Error(r.body.detail);
-      if (++fails > 60) throw new Error("Связь с сервером не восстановилась. Попробуйте ещё раз");
-      if ((await f.slice(at, at + 1).arrayBuffer().catch(() => null)) === null) throw new Error(`Не получается прочитать «${f.name}»: файл изменён или удалён`);
-      $("workNote").textContent = "Связь пропала. Продолжу с того же места, как только она вернётся";
+      if (r.status && r.status !== 409 && r.status < 502) throw new Error(reason(r.status, r.body.detail));
+      if (r.status === 507) throw new Error(reason(507, r.body.detail));
+      if (++fails > 60) throw new Error(t("err_net"));
+      if ((await f.slice(at, at + 1).arrayBuffer().catch(() => null)) === null) throw new Error(t("err_read", { name: f.name }));
+      $("workNote").textContent = t("offline");
       await sleep(Math.min(1000 * fails, 5000));
     }
     before += f.size;
@@ -172,42 +190,47 @@ async function sendServer() {
   cancel = () => {};
   busy = awake = false;
   $("bar").hidden = true;
-  $("workTitle").textContent = "Готово, отправьте ссылку получателю";
-  const { expires } = await api(`/api/transfers/${t.id}`).then((i) => i.locked ? { expires: Date.now() / 1000 + $("hours").value * 3600 } : i);
-  $("workNote").textContent = `Файлы удалятся ${when(expires)}.` + ($("password").value ? " Пароль сообщите отдельно." : "");
-  $("again").textContent = "Отправить ещё";
-  showLink(`${location.origin}/f/${t.id}`);
+  $("workTitle").textContent = t("ready");
+  const { expires } = await api(`/api/transfers/${id}`, { headers: { "X-Key": key } });
+  $("workNote").textContent = t("readyNote", { date: when(expires) }) + ($("password").value ? ` ${t("pwApart")}` : "");
+  $("again").textContent = t("sendMore");
+  showLink(`/f/${id}`);
   const mine = readMine();
-  mine.unshift({ id: t.id, key: t.key, name: list[0].name, count: list.length, size: total, expires });
+  mine.unshift({ id, key, name: list[0].name, count: list.length, size: total, expires });
   localStorage.setItem("transfers", JSON.stringify(mine));
   showMine();
 }
 
 function readMine() {
-  try { return JSON.parse(localStorage.getItem("transfers") || "[]").filter((t) => t.expires > Date.now() / 1000); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem("transfers") || "[]").filter((m) => m.expires > Date.now() / 1000); } catch { return []; }
 }
+const forget = (id) => localStorage.setItem("transfers", JSON.stringify(readMine().filter((m) => m.id !== id)));
 function showMine() {
   const mine = readMine();
   $("mine").hidden = !mine.length;
-  $("mineList").replaceChildren(...mine.map((t) => {
-    const li = row("", `${size(t.size)} · до ${when(t.expires)}`, el("button", {
-      type: "button", className: "x", textContent: "✕", ariaLabel: `Удалить ${t.name} с сервера`, title: "Удалить с сервера",
+  $("mineList").replaceChildren(...mine.map((m) => {
+    const opts = { headers: { "X-Key": m.key } };
+    const li = row("", `${size(m.size)} · ${t("until", { date: when(m.expires) })}`, el("button", {
+      type: "button", className: "x", textContent: "✕", ariaLabel: `${t("removeServer")}: ${m.name}`, title: t("removeServer"),
       onclick: async () => {
-        const r = await fetch(`/api/transfers/${t.id}`, { method: "DELETE", headers: { "X-Key": t.key } });
-        if (!r.ok && r.status !== 404) return;
-        localStorage.setItem("transfers", JSON.stringify(readMine().filter((m) => m.id !== t.id)));
-        showMine();
+        const r = await fetch(`/api/transfers/${m.id}`, { ...opts, method: "DELETE" });
+        if (r.ok || r.status === 404) { forget(m.id); li.remove(); $("mine").hidden = !$("mineList").children.length; }
       },
     }));
-    li.firstChild.append(el("a", { href: `/f/${t.id}`, textContent: t.name + (t.count > 1 ? ` и ещё ${t.count - 1}` : "") }));
+    li.firstChild.append(el("a", { href: `/f/${m.id}`, textContent: m.count > 1 ? t("more", { name: m.name, n: m.count - 1 }) : m.name }));
+    // Срок на сервере мог сократиться: после скачивания остаётся 4 часа
+    api(`/api/transfers/${m.id}`, opts).then((now) => {
+      if (now.downloaded) li.children[1].textContent = `${size(m.size)} · ${t("gotUntil", { date: when(now.expires) })}`;
+    }, (err) => { if (err.status === 404) { forget(m.id); li.remove(); $("mine").hidden = !$("mineList").children.length; } });
     return li;
   }));
 }
 
 // ---------- Получение через сервер ----------
-async function getServer(id) {
+function getServer(id) {
   $("get").hidden = false;
   const url = `/api/transfers/${id}`;
+  let timer;
   $("unlock").onsubmit = async (e) => {
     e.preventDefault();
     try {
@@ -217,20 +240,24 @@ async function getServer(id) {
     } catch (err) { $("getStatus").textContent = err.message; $("getStatus").className = "status err"; }
   };
   async function load() {
-    let t;
-    try { t = await api(url); } catch (err) {
-      $("getTitle").textContent = err.status === 404 ? "Ссылка не работает" : "Не получилось открыть ссылку";
-      $("getNote").textContent = err.status === 404 ? "Срок хранения истёк, или отправитель удалил файлы. Попросите отправить ещё раз." : err.message;
+    clearTimeout(timer);
+    let d;
+    try { d = await api(url); } catch (err) {
+      $("getTitle").textContent = t(err.status === 404 ? "dead" : "openFailed");
+      $("getNote").textContent = err.status === 404 ? t("deadNote") : err.message;
+      $("getList").replaceChildren();
       return;
     }
-    $("unlock").hidden = !t.locked;
-    if (t.locked) { $("getTitle").textContent = "Нужен пароль"; $("getNote").textContent = "Его задал отправитель."; $("unlockPw").focus(); return; }
-    $("getTitle").textContent = t.files.length > 1 ? `Вам отправили файлы: ${t.files.length}` : "Вам отправили файл";
-    $("getNote").textContent = t.expires ? `Можно скачать до ${when(t.expires)}.` : "Отправитель ещё загружает файлы. Кнопки появятся сами.";
-    $("getList").replaceChildren(...t.files.map((f, n) => row(f.name, size(f.size), f.have === f.size
-      ? el("a", { className: "btn btn--primary", href: `${url}/files/${n}`, download: f.name, textContent: "Скачать" })
-      : el("span", { className: "meta", textContent: `загружено ${Math.floor(f.have / f.size * 100)}%` }))));
-    if (!t.expires) setTimeout(load, 3000);
+    $("unlock").hidden = !d.locked;
+    if (d.locked) { $("getTitle").textContent = t("needPw"); $("getNote").textContent = t("needPwNote"); $("unlockPw").focus(); return; }
+    $("getTitle").textContent = d.files.length > 1 ? t("gotN", { n: d.files.length }) : t("got1");
+    $("getNote").textContent = !d.expires ? t("stillUp") : t(d.downloaded ? "getDone" : "getNote", { date: when(d.expires) });
+    $("getList").replaceChildren(...d.files.map((f, n) => row(f.name, size(f.size), f.have === f.size
+      ? el("a", { className: "btn btn--primary", href: `${url}/files/${n}`, download: f.name, textContent: t("download"),
+        onclick: () => { timer ??= setTimeout(load, 15000); } })
+      : el("span", { className: "meta", textContent: t("uploaded", { n: Math.floor(f.have / f.size * 100) }) }))));
+    // Ждём конца загрузки; после «Скачать» — пока сервер не отметит, что скачано всё
+    timer = !d.expires ? setTimeout(load, 3000) : timer && !d.downloaded ? setTimeout(load, 15000) : undefined;
   }
   load();
 }
@@ -242,9 +269,9 @@ const socket = (room, role) => {
   ws.say = (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   return ws;
 };
-// Без STUN: дома браузеры находят друг друга сами, а чужим серверам адреса не сообщаем
+// STUN сообщает браузеру его внешний адрес: без него через интернет напрямую не соединиться. Сами файлы туда не идут
 function peerConnection(ws) {
-  const pc = new RTCPeerConnection();
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
   const early = [];
   pc.onicecandidate = (e) => ws.say({ type: "ice", ice: e.candidate });
   pc.signal = async (m) => {
@@ -259,19 +286,19 @@ function peerConnection(ws) {
 // ---------- Напрямую: отправитель ----------
 async function sendDirect() {
   const list = files.slice();
-  const room = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(9)))).replace(/\+/g, "-").replace(/\//g, "_");
+  const room = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 32).toString(32)).join("");
   let ws, pc, dc, job = null, closed = false;
-  startWork("Отправьте ссылку и не закрывайте страницу");
-  showLink(`${location.origin}/d/${room}`);
+  startWork(t("dWait"));
+  showLink(`/d/${room}`);
   const idle = (text) => { $("bar").hidden = true; $("workNote").textContent = text; };
 
   async function send(m) {
     const f = list[m.n], me = job = { acked: 0, wake: () => {} };
     if (!f) return;
     const out = dc?.readyState === "open" ? dc : ws;
-    const how = out === dc ? " · напрямую" : " · через сервер, без сохранения";
+    const how = t(out === dc ? "viaP2p" : "viaRelay");
     const show = progress($("bar"), $("workNote"), f.size);
-    $("workTitle").textContent = `Передаю «${f.name}»`;
+    $("workTitle").textContent = t("dSending", { name: f.name });
     out.send(JSON.stringify({ type: "start", job: m.job }));
     for (let at = 0; at < f.size;) {
       const block = await f.slice(at, at + (4 << 20)).arrayBuffer();
@@ -295,10 +322,10 @@ async function sendDirect() {
     ws = socket(room, "send");
     ws.onmessage = async (e) => {
       const m = JSON.parse(e.data);
-      if (m.type === "alone") idle("Жду, когда получатель откроет ссылку.");
+      if (m.type === "alone") idle(t("dWaitNote"));
       if (m.type === "peer") {
         drop();
-        idle("Получатель на связи. Передача начнётся, когда он нажмёт «Скачать».");
+        idle(t("dHere"));
         ws.say({ type: "files", files: list.map((f) => ({ name: f.name, size: f.size })) });
         pc = peerConnection(ws);
         dc = pc.createDataChannel("file");
@@ -306,12 +333,12 @@ async function sendDirect() {
         ws.say({ type: "sdp", sdp: pc.localDescription });
       }
       if (m.type === "sdp" || m.type === "ice") pc?.signal(m).catch(console.warn);
-      if (m.type === "get") send(m).catch((err) => { drop(); ws.say({ type: "failed" }); $("workTitle").textContent = "Передача прервалась"; idle(`Не получилось прочитать файл: ${err.message}`); });
+      if (m.type === "get") send(m).catch((err) => { drop(); ws.say({ type: "failed" }); $("workTitle").textContent = t("dBroken"); idle(err.message); });
       if (m.type === "ack") ack(m);
-      if (m.type === "done") { job = null; $("workTitle").textContent = `«${list[m.n].name}» передан`; idle("Ссылка работает, пока открыта эта страница."); $("again").textContent = "Закончить"; }
-      if (m.type === "gone") { const cut = job; drop(); $("workTitle").textContent = cut ? "Получатель отключился, файл не передан до конца" : "Отправьте ссылку и не закрывайте страницу"; idle("Жду, когда получатель откроет ссылку."); }
+      if (m.type === "done") { job = null; $("workTitle").textContent = t("dSent", { name: list[m.n].name }); idle(t("dSentNote")); $("again").textContent = t("finish"); }
+      if (m.type === "gone") { const cut = job; drop(); $("workTitle").textContent = t(cut ? "dLeft" : "dWait"); idle(t("dWaitNote")); }
     };
-    ws.onclose = async () => { drop(); if (closed) return; idle("Связь с сервером пропала, подключаюсь снова…"); await sleep(2000); if (!closed) connect(); };
+    ws.onclose = async () => { drop(); if (closed) return; idle(t("reconnect")); await sleep(2000); if (!closed) connect(); };
   }
   cancel = () => { closed = true; ws.close(); drop(); };
   connect();
@@ -344,10 +371,10 @@ function getDirect(room) {
   function buttons() {
     $("getList").replaceChildren(...list.map((f, n) => row(f.name, size(f.size),
       !window.showSaveFilePicker && f.size > IN_MEMORY
-        ? el("span", { className: "meta", textContent: "слишком большой" })
-        : el("button", { type: "button", className: "btn btn--primary", textContent: f.got ? "Скачать ещё раз" : "Скачать", disabled: !!rx, onclick: () => take(n) }))));
+        ? el("span", { className: "meta", textContent: t("tooBig") })
+        : el("button", { type: "button", className: "btn btn--primary", textContent: t(f.got ? "again" : "download"), disabled: !!rx, onclick: () => take(n) }))));
     if (!window.showSaveFilePicker && list.some((f) => f.size > IN_MEMORY)) {
-      status("Файлы больше 1 ГБ этот браузер напрямую не примет. Откройте ссылку в Chrome или Edge на компьютере или попросите отправить через сервер.");
+      status(t("tooBigNote"));
     }
   }
   function stop(text) {
@@ -361,7 +388,7 @@ function getDirect(room) {
     if (rx !== me) { me.sink.abort(); return; }
     busy = true;
     keepAwake(true);
-    status("Соединяюсь…");
+    status(t("connecting"));
     for (let i = 0; i < 25 && dc?.readyState !== "open"; i++) await sleep(200);     // 5 с на прямое соединение, дальше через сервер
     if (rx !== me) return;
     me.show = progress($("getBar"), $("getStatus"), f.size);
@@ -375,7 +402,7 @@ function getDirect(room) {
     f.got = true;
     ws.say({ type: "done", n: me.n });
     $("getBar").hidden = true;
-    status(`«${f.name}» получен`, "ok");
+    status(t("dGot", { name: f.name }), "ok");
     buttons();
   }
   function data(d, how) {
@@ -389,35 +416,39 @@ function getDirect(room) {
       me.got += d.byteLength;
       if (me.got - me.acked >= 1 << 20 || me.got === f.size) { me.acked = me.got; ws.say({ type: "ack", bytes: me.got }); me.show(me.got, how); }
       if (me.got === f.size) await finish(me, f);
-    }).catch((err) => { if (rx === me) { stop(`Не получилось сохранить файл: ${err.message}`); ws.close(); } });
+    }).catch((err) => { if (rx === me) { stop(t("saveFailed", { error: err.message })); ws.close(); } });
   }
 
   function connect() {
     ws = socket(room, "recv");
     ws.onmessage = async (e) => {
-      if (typeof e.data !== "string") return data(e.data, " · через сервер, без сохранения");
+      if (typeof e.data !== "string") return data(e.data, t("viaRelay"));
       const m = JSON.parse(e.data);
       if (m.type === "start") data(e.data);
-      if (m.type === "busy") { over = true; say("Эту ссылку уже открыл другой получатель", "Напрямую файл можно отдавать одному устройству за раз. Дождитесь конца и обновите страницу."); }
-      if (m.type === "alone") say("Отправителя нет на связи", "Попросите его открыть страницу отправки. Файлы появятся здесь сами.");
+      if (m.type === "busy") { over = true; say(t("busy"), t("busyNote")); }
+      if (m.type === "alone") say(t("alone"), t("aloneNote"));
       if (m.type === "peer") {
         pc?.close();
         dc = null;
         pc = peerConnection(ws);
-        pc.ondatachannel = (ev) => { dc = ev.channel; dc.binaryType = "arraybuffer"; dc.onmessage = (x) => data(x.data, " · напрямую"); };
+        pc.ondatachannel = (ev) => { dc = ev.channel; dc.binaryType = "arraybuffer"; dc.onmessage = (x) => data(x.data, t("viaP2p")); };
       }
-      if (m.type === "files") { list = m.files; say(list.length > 1 ? `Вам отправляют файлы: ${list.length}` : "Вам отправляют файл", "Не закрывайте страницу, пока файл не скачается."); buttons(); }
+      if (m.type === "files") { list = m.files; say(list.length > 1 ? t("dGetN", { n: list.length }) : t("dGet1"), t("dGetNote")); buttons(); }
       if (m.type === "sdp" || m.type === "ice") pc?.signal(m).catch(console.warn);
-      if (m.type === "failed") stop("Отправитель не смог прочитать файл");
-      if (m.type === "gone") { list = []; stop("Отправитель отключился, файл не скачан до конца"); say("Отправитель отключился", "Если он снова откроет передачу, файлы появятся здесь."); }
+      if (m.type === "failed") stop(t("readFailed"));
+      if (m.type === "gone") { list = []; stop(t("cut")); say(t("gone"), t("goneNote")); }
     };
-    ws.onclose = async () => { list = []; stop("Связь пропала, файл не скачан до конца"); if (over) return; await sleep(2000); connect(); };
+    ws.onclose = async () => { list = []; stop(t("cutNet")); if (over) return; await sleep(2000); connect(); };
   }
   connect();
 }
 
 // ---------- Что открыли ----------
 const [, kind, id] = location.pathname.split("/");
-if (kind === "f") getServer(id);
-else if (kind === "d") getDirect(id);
-else setupHome();
+api("/api/limits").then((l) => { limits = l; }).catch(() => {}).then(() => {
+  // Меню HomeLab — только на домашнем адресе: из интернета эти сайты не открываются
+  document.querySelector(".lab-nav").hidden = !!kind || location.origin === limits.public;
+  if (kind === "f") getServer(id);
+  else if (kind === "d") getDirect(id);
+  else setupHome();
+});

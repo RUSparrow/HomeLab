@@ -37,12 +37,12 @@ def test_upload_in_parts_and_download(c):
     assert r.status_code == 409 and r.json() == {"have": 5}
     assert c.get(f"/api/transfers/{tid}").json()["expires"] is None
     put(c, tid, key, 5, b" world")
+    assert c.get(f"/api/transfers/{tid}").json()["expires"] > time.time() + 23 * 3600
     r = c.get(f"/api/transfers/{tid}/files/0")
     assert r.content == b"hello world"
     assert r.headers["content-disposition"].startswith("attachment")
     r = c.get(f"/api/transfers/{tid}/files/0", headers={"Range": "bytes=6-"})
     assert r.status_code == 206 and r.content == b"world"
-    assert c.get(f"/api/transfers/{tid}").json()["expires"] > time.time() + 23 * 3600
 
 
 def test_not_more_than_declared(c):
@@ -115,3 +115,32 @@ def test_direct_relay(c):
             assert a.receive_bytes() == b"\0\1"
         assert a.receive_json() == {"type": "gone"}
     assert not server.rooms
+
+
+def test_deleted_4h_after_download(c):
+    t = c.post("/api/transfers", json={"files": [{"name": "a", "size": 5}, {"name": "b", "size": 3}]}).json()
+    tid, key, url = t["id"], {"X-Key": t["key"]}, f"/api/transfers/{t['id']}"
+    put(c, tid, key, 0, b"hello")
+    put(c, tid, key, 0, b"abc", n=1)
+    left = lambda: c.get(url).json()["expires"] - time.time()
+    c.get(url + "/files/0")
+    assert not c.get(url).json()["downloaded"] and left() > 23 * 3600      # скачали не всё
+    c.get(url + "/files/1", headers={"Range": "bytes=0-1"})                # начало файла — ещё не весь
+    assert not c.get(url).json()["downloaded"]
+    c.get(url + "/files/1", headers={"Range": "bytes=2-"})                 # докачали
+    assert c.get(url).json()["downloaded"] and 3.9 * 3600 < left() <= 4 * 3600
+
+
+def test_guest_limits(c, monkeypatch):
+    def new(size, ip):
+        return c.post("/api/transfers", json={"files": [{"name": "a", "size": size}]}, headers={"X-Real-IP": ip}).status_code
+    monkeypatch.setattr(server, "MAX_FILE", 100)
+    assert [new(60, "8.8.8.8"), new(60, "8.8.8.8"), new(60, "9.9.9.9")] == [200, 429, 200]
+    assert [new(60, "2a00:1:2:3::1"), new(60, "2a00:1:2:3::2")] == [200, 429]
+    assert [new(60, "192.168.0.5"), new(60, "192.168.0.5")] == [200, 200]
+
+
+def test_owner_sees_locked(c):
+    tid, key = make(c, password="тайна")
+    assert "files" in c.get(f"/api/transfers/{tid}", headers=key).json()
+    assert c.get(f"/api/transfers/{tid}", headers={"X-Key": "x"}).status_code == 403
