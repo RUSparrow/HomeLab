@@ -83,6 +83,11 @@ input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px;
 .hrow:first-child { border-top: 0; }
 .hrow:hover { background: var(--surface-2); }
 .hrow__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.active { border-color: var(--accent); }
+.active[hidden] { display: none; }
+.active .hrow { grid-template-columns: auto 1fr auto auto; }
+.active .spinner { width: 22px; height: 22px; }
+.hrow__open { color: var(--accent); font-weight: 600; }
 .hrow__meta { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
 
 /* ---------- Вердикт ---------- */
@@ -189,6 +194,7 @@ input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px;
   .hero { grid-template-columns: 1fr; }
   .hrow { grid-template-columns: 1fr auto; }
   .hrow__meta { display: none; }
+  .active .hrow { grid-template-columns: auto 1fr auto; }
   .kv { grid-template-columns: 1fr; }
   .row { flex-direction: column; align-items: stretch; }
 }

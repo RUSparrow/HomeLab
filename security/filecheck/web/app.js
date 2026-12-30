@@ -52,6 +52,10 @@ fileInput.addEventListener("change", () => pick(fileInput.files[0]));
 ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("drag")));
 drop.addEventListener("drop", (ev) => { ev.preventDefault(); pick(ev.dataTransfer.files[0]); });
 
+// Уход со страницы обрывает отправку файла (саму проверку — нет, она идёт на сервере)
+let uploading = false;
+window.addEventListener("beforeunload", (ev) => { if (uploading) ev.preventDefault(); });
+
 form.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = fileInput.files[0];
@@ -61,11 +65,13 @@ form.addEventListener("submit", (ev) => {
   fd.append("level", form.level.value);
   fd.append("password", $("password").value);
   $("go").disabled = true;
+  uploading = true;
   // XHR, а не fetch: у fetch нет прогресса отправки
   const xhr = new XMLHttpRequest();
   xhr.open("POST", "/api/scan");
   xhr.setRequestHeader("X-FileCheck", "1");
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) status(`Загрузка… ${Math.round(e.loaded / e.total * 100)}%`); };
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) status(`Загрузка… ${Math.round(e.loaded / e.total * 100)}% · не закрывайте страницу, пока файл не загрузится`); };
+  xhr.onloadend = () => { uploading = false; };
   xhr.onload = () => {
     $("go").disabled = false;
     let body = {};
@@ -81,10 +87,23 @@ form.addEventListener("submit", (ev) => {
 function status(text, err = false) { $("status").textContent = text; $("status").classList.toggle("err", err); }
 
 async function showHome() {
+  clearTimeout(timer);
   $("home").hidden = false; $("report").hidden = $("again").hidden = true;
   document.title = "Проверка файлов";
   try {
     const jobs = await api("/api/jobs?limit=30");
+    if (location.hash.startsWith("#/r/")) return;
+    const running = jobs.filter((j) => j.status === "queued" || j.status === "running");
+    $("active").hidden = !running.length;
+    $("active").innerHTML = `<h2>Сейчас проверяется</h2>` + running.map((j) => `
+      <a class="hrow" href="#/r/${esc(j.id)}">
+        <div class="spinner" aria-hidden="true"></div>
+        <span class="hrow__name">${esc(j.name)}</span>
+        <span class="hrow__meta">${esc(j.stage)} · ${mmss(Date.now() / 1000 - j.created)}</span>
+        <span class="hrow__open">Открыть</span>
+      </a>`).join("");
+    clearTimeout(timer);
+    if (running.length) timer = setTimeout(showHome, 3000);
     if (!jobs.length) return;
     $("history").innerHTML = jobs.map((j) => `
       <a class="hrow" href="#/r/${esc(j.id)}">
