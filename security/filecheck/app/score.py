@@ -17,6 +17,45 @@ VERDICTS = {
 }
 
 
+# Слабые признаки: так умеют и вредоносы, и обычные библиотеки (Qt, VLC, Python)
+WEAK_CATS = {"capa", "pe-api", "packed", "str-antivm"}
+WEAK_MAX = 10
+
+
+def discount_signed(node):
+    """У файла с верной подписью разработчика слабые признаки остаются в отчёте, но баллов не дают.
+
+    Подпись не оправдывает сильные находки (вирус по ClamAV, YARA, кража паролей, кейлоггер по capa…):
+    сертификаты крадут, поэтому их баллы не меняются.
+    """
+    sig = node.get("signature") or {}
+    if not sig.get("valid"):
+        return
+    for f in node["findings"]:
+        weak = f["cat"] in WEAK_CATS and f["points"] <= WEAK_MAX
+        packer = f["cat"] == "clamav-pua" and (node.get("clamav") or "").startswith("PUA.Win.Packer.")
+        if (weak or packer) and f["points"]:
+            f["points"] = 0
+            f["signed"] = sig.get("signer") or "разработчик"
+
+
+def drop_inherited_pua(nodes):
+    """ClamAV смотрит и внутрь архивов: метка «нежелательная» на архиве — та же, что на файле внутри.
+
+    Оставляем её только у самого файла, иначе одна находка считается дважды.
+    """
+    by_id = {n["id"]: n for n in nodes}
+    inside = {}
+    for n in nodes:
+        parent = by_id.get(n["parent"])
+        while parent and n.get("clamav"):
+            inside.setdefault(parent["id"], set()).add(n["clamav"])
+            parent = by_id.get(parent["parent"])
+    for n in nodes:
+        if n.get("clamav") in inside.get(n["id"], ()):
+            n["findings"] = [f for f in n["findings"] if f["cat"] != "clamav-pua"]
+
+
 def _reasons(report):
     merged = {}
     for n in report["files"]:
@@ -34,6 +73,10 @@ def _reasons(report):
             for e in f.get("evidence", []):
                 if e and e not in r["evidence"] and len(r["evidence"]) < 8:
                     r["evidence"].append(e)
+    for r in merged.values():
+        signer = r.pop("signed", None)
+        if signer and not r["points"]:
+            r["explain"] += f" В оценку не вошло: файл подписан разработчиком ({signer}), подпись верна."
     return list(merged.values())
 
 
@@ -82,6 +125,9 @@ def _name(report, sha):
 
 
 def finalize(report):
+    drop_inherited_pua(report["files"])
+    for n in report["files"]:
+        discount_signed(n)
     reasons = _reasons(report)
     lookups, trusted = _lookup_reasons(report)
     reasons += lookups
