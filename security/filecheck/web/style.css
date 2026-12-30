@@ -103,6 +103,8 @@ input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px;
 .hero p { margin: 0 0 8px; max-width: 680px; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.86rem; }
 .facts b { color: var(--text); font-weight: 500; }
+.again { justify-self: start; }
+.again[hidden] { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .danger { --c: var(--danger); }
 .suspicious { --c: var(--warn); }

@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import datetime
 
 import docker
+import requests
 
 from app import lan
 from app.metrics import ttl_cache
@@ -140,6 +141,25 @@ def visits() -> dict:
     }
 
 
+_geo = {}  # ip → страна и город; адреса в банах повторяются, спрашиваем один раз
+
+
+def _locate(ips: list[str]) -> dict:
+    """Страна и город по IP (ip-api.com, без ключа). Наружу уходят только адреса из банов."""
+    new = [ip for ip in ips if ip not in _geo]
+    if new:
+        try:
+            res = requests.post("http://ip-api.com/batch?lang=ru&fields=status,query,country,countryCode,city",
+                                json=new, timeout=4)
+            res.raise_for_status()
+            for r in res.json():
+                _geo[r["query"]] = ({"code": r["countryCode"].lower(), "country": r["country"], "city": r["city"]}
+                                    if r["status"] == "success" else None)
+        except (requests.RequestException, ValueError, KeyError):
+            pass  # без геолокации список всё равно полезен; повторим через минуту
+    return _geo
+
+
 @ttl_cache(60)
 def fail2ban() -> dict:
     try:
@@ -153,11 +173,14 @@ def fail2ban() -> dict:
         con.close()
     except Exception as exc:
         return {"available": False, "error": str(exc)}
+    ips_24h, rows = len(rows), rows[:40]
+    geo = _locate([r[0] for r in rows])
     return {
         "available": True,
         "banned_now": current,
         "bans_24h": bans_24h,
-        "ips_24h": len(rows),
-        "list": [{"ip": ip, "jail": jail, "time": t, "count": n, "active": until > now}
-                 for ip, jail, t, n, until in rows[:40]],
+        "ips_24h": ips_24h,
+        "list": [{"ip": ip, "jail": jail, "time": t, "count": n, "active": until > now,
+                  "geo": geo.get(ip)}
+                 for ip, jail, t, n, until in rows],
     }

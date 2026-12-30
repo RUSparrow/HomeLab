@@ -79,4 +79,5 @@ user_units:
   - tools/osta-bot/osta-bot.service
   - tools/graphify-watch/graphify-watch.service
   - security/filecheck/explain/filecheck-explain.service   # пересказ отчётов FileCheck через claude -p
+  - security/ssh-alert/ssh-alert.service                    # вход по SSH → Telegram
   - tools/paperclip/paperclip.service

@@ -1067,6 +1067,9 @@ function renderVisitors(v) {
     </article>`;
 }
 
+// Флаг картинкой: Windows не рисует флаги-эмодзи. Место по IP примерное.
+const place = (g) => g ? `<small title="Примерно, по базе IP-адресов"><img class="flag" src="https://flagcdn.com/20x15/${esc(g.code)}.png" alt="">${esc([g.country, g.city].filter(Boolean).join(", "))}</small>` : "";
+
 function renderGuard(f, bots) {
   const f2b = f?.available ? `
       <dl class="kv">
@@ -1075,7 +1078,7 @@ function renderGuard(f, bots) {
       </dl>
       <div class="vlist">${f.list.map((b) => `
         <div class="vrow">
-          <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code><small>${esc(b.jail)}${b.count > 1 ? ` · банов: ${b.count}` : ""}</small></div>
+          <div><code data-copy="${esc(b.ip)}">${esc(b.ip)}</code>${place(b.geo)}<small>${esc(b.jail)}${b.count > 1 ? ` · банов: ${b.count}` : ""}</small></div>
           <div>${b.active ? '<span class="badge badge--bad">в бане</span>' : '<span class="badge badge--off">отпущен</span>'}<small>${esc(fmtAgo(b.time))}</small></div>
         </div>`).join("") || '<p class="muted">За сутки никого</p>'}</div>`
     : `<p class="muted">База fail2ban недоступна: ${esc(f?.error || "нет данных")}</p>`;

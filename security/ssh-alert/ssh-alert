@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Каждый успешный вход по SSH → сообщение в Telegram. Настройки SSH не трогает, только читает журнал.
+set -uo pipefail
+# Ключ игрового ПК: команда у него принудительная (tools/osta-bot/osta-ssh), в систему он не пускает
+BOT_KEY=SHA256:jRM9l/qmfSrvvjrNUoRNHVGb95t3C1wWqJGZDAcXPwg
+
+notify() { for _ in 1 2 3 4 5; do ~/.local/bin/tg-notify "$1" && return; sleep 30; done; }
+
+journalctl -f -n0 -o cat -t sshd -t sshd-session -g '^Accepted ' | while read -r _ how _ user _ ip rest; do
+  [[ $rest == *"$BOT_KEY"* ]] && continue
+  [[ $how == password ]] && how="по паролю" || how="по ключу"
+  case $ip in
+    192.168.0.*) from="из дома" ;;
+    172.17.0.*)  from="через VPN" ;;
+    *)           from="ИЗ ИНТЕРНЕТА" ;;
+  esac
+  [[ $from == "ИЗ ИНТЕРНЕТА" ]] && icon="🚨" || icon="🔑"
+  notify "$icon Вход на сервер по SSH $from
+$user, $how, адрес $ip, $(date +%H:%M)
+
+Это ты? Ничего делать не надо.
+Не ты? Срочно:
+1. Дома: выдерни сетевой кабель из ProDesk.
+2. Не дома: напиши сюда «чужой в SSH, выкинь его и смени пароль»." &
+done

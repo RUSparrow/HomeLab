@@ -1,0 +1,10 @@
+[Unit]
+Description=SSH login alert to Telegram
+
+[Service]
+ExecStart=%h/HomeLab/security/ssh-alert/ssh-alert
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

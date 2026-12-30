@@ -597,6 +597,13 @@ button { font: inherit; color: inherit; }
 .site-chip b { color: var(--accent); font-weight: 600; }
 .site-chip i { font-style: normal; color: var(--text-faint); font-size: 0.74rem; }
 .vlist { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; margin-top: 10px; }
+/* Две колонки: «Посетители» занимают всю высоту соседней карточки, прокрутка — только если не влезло */
+@media (min-width: 860px) {
+  .visits > .dcard:first-child { display: flex; flex-direction: column; }
+  .visits > .dcard:first-child .vlist { flex: 1 1 340px; max-height: none; }
+  .visits > .dcard:first-child .vrow { flex-shrink: 0; }
+}
+.flag { width: 20px; height: 15px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; }
 .vrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.84rem; }
 .vrow b { font-weight: 600; }
 .vrow small { display: block; color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }

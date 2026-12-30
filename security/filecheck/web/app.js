@@ -38,6 +38,15 @@ function pick(f) {
   drop.classList.add("has");
   $("go").disabled = false;
 }
+// Пустая форма: после отправки прошлый файл не должен оставаться выбранным
+const EMPTY = [$("dropTitle").textContent, $("dropHint").textContent];
+function clearForm() {
+  form.reset();
+  [$("dropTitle").textContent, $("dropHint").textContent] = EMPTY;
+  drop.classList.remove("has");
+  $("go").disabled = true;
+  status("");
+}
 fileInput.addEventListener("change", () => pick(fileInput.files[0]));
 ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("drag"); }));
 ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("drag")));
@@ -62,7 +71,7 @@ form.addEventListener("submit", (ev) => {
     let body = {};
     try { body = JSON.parse(xhr.responseText); } catch { /* пусто */ }
     if (xhr.status !== 200) return status(body.detail || `Ошибка ${xhr.status}`, true);
-    status(body.existing ? "Этот файл уже проверяли — открываю прошлый отчёт" : "");
+    clearForm();
     location.hash = `#/r/${body.id}`;
   };
   xhr.onerror = () => { $("go").disabled = false; status("Не удалось отправить файл", true); };
@@ -72,7 +81,7 @@ form.addEventListener("submit", (ev) => {
 function status(text, err = false) { $("status").textContent = text; $("status").classList.toggle("err", err); }
 
 async function showHome() {
-  $("home").hidden = false; $("report").hidden = true;
+  $("home").hidden = false; $("report").hidden = $("again").hidden = true;
   document.title = "Проверка файлов";
   try {
     const jobs = await api("/api/jobs?limit=30");
@@ -90,15 +99,14 @@ async function showHome() {
 // ---------- Отчёт ----------
 let timer = null;
 async function showReport(id) {
-  $("home").hidden = true; $("report").hidden = false;
+  $("home").hidden = true; $("report").hidden = $("again").hidden = false;
   clearTimeout(timer);
   let j;
   try { j = await api(`/api/jobs/${encodeURIComponent(id)}`); }
-  catch (e) { $("report").innerHTML = `<div class="card"><p>Не нашёл проверку: ${esc(e.message)}</p><a class="btn" href="#/">К загрузке</a></div>`; return; }
+  catch (e) { $("report").innerHTML = `<div class="card"><p>Не нашёл проверку: ${esc(e.message)}</p></div>`; return; }
   if (location.hash !== `#/r/${id}`) return;
   if (j.status === "error") {
-    $("report").innerHTML = `<div class="card"><h2>Проверка не удалась</h2><p class="muted">${esc(j.name)}</p><pre class="mono">${esc(j.error)}</pre>
-      <div class="actions"><a class="btn" href="#/">К загрузке</a></div></div>`;
+    $("report").innerHTML = `<div class="card"><h2>Проверка не удалась</h2><p class="muted">${esc(j.name)}</p><pre class="mono">${esc(j.error)}</pre></div>`;
     return;
   }
   if (j.status !== "done") {
@@ -189,10 +197,9 @@ function render(j, r) {
       </div>
       ${r.limits?.length ? `<ul class="warns">${r.limits.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <div class="actions">
-        ${r.level === "fast" ? `<button class="btn btn--primary" data-rescan="deep" ${j.sample ? "" : "disabled"}>Проверить глубже</button>` : ""}
+        ${r.level === "fast" ? `<button class="btn" data-rescan="deep" ${j.sample ? "" : "disabled"}>Проверить глубже</button>` : ""}
         <button class="btn" data-rescan="${esc(r.level)}" ${j.sample ? "" : "disabled"}>Проверить заново</button>
         <a class="btn" href="/api/jobs/${esc(r.job)}" target="_blank">JSON</a>
-        <a class="btn" href="#/">Другой файл</a>
       </div>
     </section>
 

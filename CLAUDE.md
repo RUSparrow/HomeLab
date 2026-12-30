@@ -43,7 +43,7 @@ See [AGENTS.md](AGENTS.md) for OpenWiki agent instructions.
 | `tools/syncthing` :8384 | | |
 | `tools/pc-links` | обработчик ссылок `homelab:` на Windows-ПК (FileZilla с входом, пауза Syncthing); ставится там `install.ps1` | `README.md` |
 | `vpn/amnezia`, `vpn/duckdns` | VPN — путь пользователя к серверу | **не трогать без подтверждения** |
-| `security/` | fail2ban, ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
+| `security/` | fail2ban, `ssh-alert` (вход по SSH → Telegram, служба `systemd --user`), ClamAV (ночной таймер, только изменённые файлы), Baitguard — приманки для программ-воров (служба root; версия для игрового ПК — `baitguard/windows`, кнопки через osta-bot) | `baitguard/README.md` |
 | `media/` | Plex (нативный, не Docker), Samba; торренты :8092 (`/torrent`): qBittorrent в сети хоста + помощник (папки-приёмники `~/HomeLab/torrents` и `/mnt/media/torrents`, фильм/сериал, порядок серий, ffprobe-проверка «пойдёт ли в Plex» и зависшие → Telegram; настройки — `helper/prefs.json`) | `torrent/README.md`, `torrent/helper/helper.py` |
 | `games/minecraft` | :55555, запускается вручную | |
 | `ansible/` | манифест: установка всего сервера на новый ПК | `README.md`, `group_vars/all.yml` |
