@@ -26,8 +26,13 @@ SITES = {
 
 # Новый формат шлюза — с портом сайта; старый (main) — без него.
 LINE = re.compile(r'^(\S+) (?:(\d+)|- \S+) \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) \S+ "[^"]*" "([^"]*)"')
-ASSET = re.compile(r"^/(api|static|assets|grafana/(api|public|avatar))/|\.(js|css|map|png|jpe?g|svg|ico|webp|woff2?|json|wasm|mjs)(\?|$)")
+ASSET = re.compile(r"^/(api|static|assets|grafana/(api|public|avatar))/|^/version\.txt$|\.(js|css|map|png|jpe?g|svg|ico|webp|woff2?|json|wasm|mjs)(\?|$)")
 BOT_UA = re.compile(r"bot|crawl|spider|scan|curl|wget|python|go-http|zgrab|censys|nmap|masscan|httpx|java/|libwww|^-$|^$", re.I)
+
+# Чужие секреты и дыры в чужих движках: таких адресов на сайтах нет, обычный гость их не откроет
+PROBE = re.compile(r"/\.(env|git|aws|ssh|svn|vscode)\b|/wp-|/wordpress|\.php\b|/cgi-bin|phpmyadmin|/env\.js", re.I)
+# Сканеры, которые честно представляются
+KNOWN = re.compile(r"Censys|Palo Alto Networks|Shodan|InternetMeasurement|Shadowserver|zgrab|l9explore|Expanse", re.I)
 
 
 def _where(ip: str) -> str:
@@ -70,7 +75,7 @@ def visits() -> dict:
     own_ip = (net.get("router") or {}).get("external_ip")  # сам сервер по внешнему адресу
     assets = defaultdict(set)
     people = {}
-    bots = defaultdict(lambda: {"requests": 0, "last": 0, "path": ""})
+    bots = defaultdict(lambda: {"requests": 0, "last": 0, "path": "", "probe": False, "known": False, "script": False, "sites": set()})
     site_views = defaultdict(int)
     site_people = defaultdict(set)
 
@@ -86,8 +91,15 @@ def visits() -> dict:
         if where == "интернет" and (script or int(status) >= 400):
             b = bots[ip]
             b["requests"] += 1
-            if when >= b["last"]:
-                b["last"], b["path"] = when, f"{method} {path}"[:80]
+            probe = bool(PROBE.search(path))
+            if probe or not b["probe"]:  # попытка взлома важнее последнего запроса
+                b["path"] = f"{method} {path}"[:80]
+            b["probe"] |= probe
+            b["known"] |= bool(KNOWN.search(ua))
+            b["script"] |= script
+            b["last"] = max(b["last"], when)
+            if site := _site(port, path):
+                b["sites"].add(site)
             continue
         if script or port in ("80", "443"):  # свои скрипты; короткие адреса — лишь редиректы
             continue
@@ -114,9 +126,12 @@ def visits() -> dict:
     for key, p in list(people.items()):
         # браузер грузит стили и скрипты сразу вместе со страницей, а не через часы
         loaded = any(t + d in assets[key] for t in p.pop("times") for d in range(-5, 31))
-        # сканер: без стилей/скриптов или меняет «браузер» на каждом запросе
-        if p["where"] == "интернет" and (not loaded or uas[p["ip"]] >= 3):
+        # сканер: искал чужие секреты, не грузил стили/скрипты или меняет «браузер» на каждом запросе
+        probed = p["ip"] in bots and bots[p["ip"]]["probe"]
+        if p["where"] == "интернет" and (probed or not loaded or uas[p["ip"]] >= 3):
             b = bots[p["ip"]]
+            b["sites"] |= set(p["sites"])
+            b["path"] = b["path"] or "GET /"
             b["requests"] += p["views"]
             b["last"] = max(b["last"], p["last"])
             for site in p["sites"]:
@@ -124,11 +139,17 @@ def visits() -> dict:
                 site_people[site].discard(key)
             del people[key]
     site_views = {s: v for s, v in site_views.items() if v > 0}
+    for ip, _ in people:  # у обычного гостя тоже бывает ошибка 404
+        if ip in bots and not (bots[ip]["probe"] or bots[ip]["script"]):
+            del bots[ip]
 
     plist = sorted(people.values(), key=lambda p: -p["last"])
     for p in plist:
         p["sites"] = [s for s, _ in sorted(p["sites"].items(), key=lambda kv: -kv[1])]
-    blist = sorted(({"ip": ip, **b} for ip, b in bots.items()), key=lambda b: -b["requests"])
+    blist = sorted(({"ip": ip, **b, "sites": sorted(b["sites"])} for ip, b in bots.items()), key=lambda b: -b["requests"])
+    geo = _locate([b["ip"] for b in blist[:15]])
+    for b in blist[:15]:
+        b["geo"] = geo.get(b["ip"])
     return {
         "available": True,
         "hours": 24,
@@ -145,15 +166,16 @@ _geo = {}  # ip → страна и город; адреса в банах по�
 
 
 def _locate(ips: list[str]) -> dict:
-    """Страна и город по IP (ip-api.com, без ключа). Наружу уходят только адреса из банов."""
+    """Место и владелец IP (ip-api.com, без ключа). Наружу уходят только адреса из банов и сканеров."""
     new = [ip for ip in ips if ip not in _geo]
     if new:
         try:
-            res = requests.post("http://ip-api.com/batch?fields=status,query,country,countryCode,city",
+            res = requests.post("http://ip-api.com/batch?fields=status,query,country,countryCode,city,org,isp,hosting",
                                 json=new, timeout=4)
             res.raise_for_status()
             for r in res.json():
-                _geo[r["query"]] = ({"code": r["countryCode"].lower(), "country": r["country"], "city": r["city"]}
+                _geo[r["query"]] = ({"code": r["countryCode"].lower(), "country": r["country"], "city": r["city"],
+                                     "org": r["org"] or r["isp"], "hosting": r["hosting"]}
                                     if r["status"] == "success" else None)
         except (requests.RequestException, ValueError, KeyError):
             pass  # без геолокации список всё равно полезен; повторим через минуту

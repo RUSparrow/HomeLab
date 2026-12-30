@@ -1125,8 +1125,12 @@ function renderGuard(f, bots) {
         <span class="dcard__sub">${count(bots.requests, "запрос", "запроса", "запросов")} с ${count(bots.ips, "адреса", "адресов", "адресов")}</span></div>
       <div class="vlist">${bots.top.map((x) => `
         <div class="vrow">
-          <div><code data-copy="${esc(x.ip)}">${esc(x.ip)}</code><small>${count(x.requests, "запрос", "запроса", "запросов")}</small></div>
-          <div><small class="mono">${esc(x.path || "—")}</small><small>${esc(fmtAgo(x.last))}</small></div>
+          <div><code data-copy="${esc(x.ip)}">${esc(x.ip)}</code>${place(x.geo)}
+            ${x.geo?.org ? `<small title="Кому принадлежит адрес. Запросы мог делать арендатор сервера, а не владелец">${esc(x.geo.org)}${x.geo.hosting ? " · дата-центр" : ""}</small>` : ""}</div>
+          <div>${x.probe ? '<span class="badge badge--bad">искал секреты и дыры</span>'
+            : x.known ? '<span class="badge badge--off">известный сканер</span>' : '<span class="badge badge--warn">похоже на бота</span>'}
+            <small>${esc(x.sites.join(", ") || "—")} · ${count(x.requests, "запрос", "запроса", "запросов")} · ${esc(fmtAgo(x.last))}</small>
+            <small class="mono">${esc(x.path || "—")}</small></div>
         </div>`).join("")}</div>` : "";
   return `
     <article class="dcard">
