@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/css/style.css?v=44">
+  <link rel="stylesheet" href="/static/css/style.css?v=45">
 </head>
 <body class="is-loading">
   <div class="dashboard" id="dashboard">
@@ -109,27 +109,6 @@
       </div>
     </section>
 
-    <section class="section panel charts" id="charts" aria-labelledby="charts-title">
-      <div class="panel__head">
-        <h2 class="section__title" id="charts-title">Графики</h2>
-        <div class="charts-tools">
-          <div class="range" role="tablist" aria-label="Дашборд Grafana" id="chart-tabs">
-            <button type="button" class="range__btn is-active" data-dash="server" role="tab">Сервер</button>
-            <button type="button" class="range__btn" data-dash="containers" role="tab">Контейнеры</button>
-            <button type="button" class="range__btn" data-dash="services" role="tab">Сервисы</button>
-            <button type="button" class="range__btn" data-dash="logs" role="tab">Логи</button>
-          </div>
-          <a class="charts-open" id="charts-open" target="_blank" rel="noopener">Открыть в Grafana</a>
-          <button type="button" class="icon-btn icon-btn--details" id="charts-toggle" aria-expanded="false" aria-controls="charts-frame" title="Показать графики">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-        </div>
-      </div>
-      <div class="charts-frame" id="charts-frame" hidden>
-        <p class="charts-placeholder" id="charts-placeholder">Загрузка графиков…</p>
-      </div>
-    </section>
-
     <section class="section panel fold" id="docker-fold" aria-labelledby="docker-title">
       <div class="panel__head">
         <h2 class="section__title" id="docker-title">Docker</h2>
@@ -146,10 +125,31 @@
       </div>
       <p class="panel__error" id="docker-error" hidden></p>
     </section>
+
+    <section class="section panel fold charts" id="charts" aria-labelledby="charts-title">
+      <div class="panel__head">
+        <h2 class="section__title" id="charts-title">Графики</h2>
+        <div class="charts-tools">
+          <div class="range" role="tablist" aria-label="Дашборд Grafana" id="chart-tabs">
+            <button type="button" class="range__btn is-active" data-dash="server" role="tab">Сервер</button>
+            <button type="button" class="range__btn" data-dash="containers" role="tab">Контейнеры</button>
+            <button type="button" class="range__btn" data-dash="services" role="tab">Сервисы</button>
+            <button type="button" class="range__btn" data-dash="logs" role="tab">Логи</button>
+          </div>
+          <a class="charts-open" id="charts-open" target="_blank" rel="noopener">Открыть в Grafana</a>
+          <button type="button" class="icon-btn icon-btn--details fold__toggle" aria-expanded="false" aria-controls="charts-frame" title="Показать">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="charts-frame fold__body" id="charts-frame">
+        <p class="charts-placeholder" id="charts-placeholder">Загрузка графиков…</p>
+      </div>
+    </section>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/js/app.js?v=48"></script>
+  <script src="/static/js/app.js?v=49"></script>
 </body>
 </html>

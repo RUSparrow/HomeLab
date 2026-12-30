@@ -594,8 +594,6 @@ button.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
 /* ---------- Ссылки стека, сворачиваемые графики ---------- */
 .links { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .charts .panel__head { margin-bottom: 0; }
-.charts #charts-title { cursor: pointer; }
-.charts.is-open .icon-btn--details svg { transform: rotate(180deg); }
 .charts:not(.is-open) :is(#chart-tabs, #charts-open) { display: none; }
 
 /* ---------- Сворачиваемые блоки ---------- */

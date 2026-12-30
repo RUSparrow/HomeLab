@@ -1034,7 +1034,6 @@ function setupCharts() {
     if (saved && DASHBOARDS[saved]) charts.dash = saved;
   } catch { /* не критично */ }
 
-  const section = document.getElementById("charts");
   const tabs = document.querySelectorAll("#chart-tabs [data-dash]");
   const markTabs = () => tabs.forEach((b) => {
     const active = b.dataset.dash === charts.dash;
@@ -1045,23 +1044,13 @@ function setupCharts() {
     charts.dash = btn.dataset.dash;
     try { localStorage.setItem("sm-dash", charts.dash); } catch { /* не критично */ }
     markTabs();
-    if (!section.classList.contains("is-open")) setOpen(true); else renderCharts();
+    renderCharts();
   }));
   markTabs();
 
-  // Раздел свёрнут по умолчанию: Grafana тяжёлая и грузится только по стрелке.
-  const toggle = document.getElementById("charts-toggle");
-  const setOpen = (open) => {
-    section.classList.toggle("is-open", open);
-    frame.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.title = open ? "Скрыть графики" : "Показать графики";
-    if (open) charts.loaded = true;
-    renderCharts();
-  };
-  toggle.addEventListener("click", () => setOpen(frame.hidden));
-  document.getElementById("charts-title").addEventListener("click", () => setOpen(frame.hidden));
-  setOpen(false);
+  // Раздел свёрнут по умолчанию: Grafana тяжёлая и грузится только при открытии.
+  setupFold(document.getElementById("charts"), true, () => { charts.loaded = true; renderCharts(); });
+  renderCharts();
 
   // Переключатель периода наверху страницы действует и на графики.
   document.querySelectorAll(".range__btn[data-range]").forEach((b) =>
@@ -1070,7 +1059,7 @@ function setupCharts() {
 
 setupCharts();
 
-/* ---------- Сворачиваемые блоки: «Посещения и защита», Docker ---------- */
+/* ---------- Сворачиваемые блоки: «Посещения и защита», Docker, «Графики» ---------- */
 
 function setFold(fold, open) {
   fold.classList.toggle("is-open", open);
@@ -1079,24 +1068,28 @@ function setFold(fold, open) {
   toggle.title = open ? "Свернуть" : "Показать";
 }
 
-function setupFold(fold, openOnHover) {
-  let timer = 0, openedAt = 0;
-  const stop = () => { clearTimeout(timer); fold.classList.remove("is-shaking"); };
+function setupFold(fold, openOnHover, onOpen) {
+  let timer = 0, openedAt = 0, waitLeave = false;
+  const set = (open) => { setFold(fold, open); if (open) onOpen?.(); };
+  const stop = () => { clearTimeout(timer); timer = 0; fold.classList.remove("is-shaking"); };
   const toggle = () => {
     stop();
     // Блок только что открылся сам под мышкой: щелчок по стрелке не должен его тут же закрыть
-    if (Date.now() - openedAt > 700) setFold(fold, !fold.classList.contains("is-open"));
+    if (Date.now() - openedAt < 700) return;
+    waitLeave = true;
+    set(!fold.classList.contains("is-open"));
   };
   fold.querySelector(".fold__toggle").addEventListener("click", toggle);
   fold.querySelector(".section__title").addEventListener("click", toggle);
   if (!openOnHover) return;
   // Мышь на свёрнутом блоке: он дрожит и открывается. Пальцем на телефоне — только нажатием.
-  fold.addEventListener("pointerenter", (event) => {
-    if (event.pointerType !== "mouse" || fold.classList.contains("is-open")) return;
+  // pointermove, а не pointerenter: блок, проехавший под неподвижной мышью при прокрутке, не открывается.
+  fold.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || timer || waitLeave || fold.classList.contains("is-open")) return;
     fold.classList.add("is-shaking");
-    timer = setTimeout(() => { stop(); setFold(fold, true); openedAt = Date.now(); }, 450);
+    timer = setTimeout(() => { stop(); set(true); openedAt = Date.now(); }, 450);
   });
-  fold.addEventListener("pointerleave", stop);
+  fold.addEventListener("pointerleave", () => { stop(); waitLeave = false; });
 }
 
 setupFold($("visits-fold"), false);
