@@ -57,3 +57,4 @@ web/print/desktop/dist/
 # Данные игровых серверов (на случай других игр рядом с minecraft)
 games/*/data/
 .trash/
+tools/hometube/src/service/

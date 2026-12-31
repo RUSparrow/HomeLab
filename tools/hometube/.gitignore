@@ -1,0 +1,8 @@
+out/
+updates/
+*.wgt
+pkg.log
+# подписи кладёт tizen package при сборке
+src/author-signature.xml
+src/signature1.xml
+src/.manifest.tmp

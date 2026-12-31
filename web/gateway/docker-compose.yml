@@ -32,7 +32,7 @@ services:
       - ../print/web:/sites/print:ro
       - ../../media/torrent/web:/sites/torrent:ro   # стиль и полоска сайта торрентов
       - ../cargo:/sites/cargo:ro
-      - ../../tools/tv/hometube/updates:/sites/tv-updates:ro   # не в git: tools/tv в .gitignore
+      - ../../tools/hometube/updates:/sites/tv-updates:ro   # inject.js + подпись, не в git (publish.sh)
       - ./../graph:/sites/graph:ro
       - ../../graphify-out:/sites/graph-data:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro

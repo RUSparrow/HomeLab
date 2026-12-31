@@ -68,6 +68,8 @@ ansible-playbook install-homelab.yml -K --check --diff       # что измен
 - **Владельцы папок данных** — пользователи контейнеров (Grafana 472, Loki 10001, Prometheus 65534,
   ClamAV 100). Если поменять на `sparrow`, эти сервисы перестанут писать данные.
 - **Docker** ставится из репозитория Ubuntu (`docker.io`, `docker-compose-v2`) — как на сервере.
+- **Приложение ТВ «YouTube без рекламы»** (`tools/hometube`) вручную: Tizen Studio CLI, сертификат и ключи из бэкапа
+  `~/.config/homelab` и `~/tizen-studio-data` (см. `tools/hometube/README.md`), затем `tools/hometube/publish.sh`.
 
 ## Проверка на «чистом ПК»
 
