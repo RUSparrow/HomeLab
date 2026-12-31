@@ -17,6 +17,8 @@ Git — источник правды: сервер должен собират�
       или `compose_create_only`, если сервис не должен стартовать сам.
 - [ ] Нужен секрет → `.env.example` + запись в `required_secrets`.
 - [ ] Папки данных с особым владельцем (пользователь контейнера) → задача «папки данных» в манифесте.
+- [ ] Данные root, секреты, живые базы → `.stignore` (в git не хранится), иначе ошибки Syncthing на панели.
+      `data/tailscale` исключена у всех сервисов.
 - [ ] Внешняя Docker-сеть → `docker_networks`.
 - [ ] Описание контейнера для Server Monitor → `DOCKER_DESCRIPTIONS` в `web/server-monitor/backend/app/settings.py`.
 - [ ] Кому сервис шлёт данные и от кого получает → `web/graph/services.json` (слой сервисов на графе :8083).
