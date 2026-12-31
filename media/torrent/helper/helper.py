@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 QBT = os.environ.get("QBT_URL", "http://127.0.0.1:8093")
@@ -54,8 +55,11 @@ def add_torrent(path):
             f"Content-Type: application/x-bittorrent\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
     req = urllib.request.Request(f"{QBT}/api/v2/torrents/add", body,
                                  {"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        answer = r.read().decode()
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            answer = r.read().decode()
+    except urllib.error.HTTPError as e:      # 409 — такой торрент уже есть, 415 — не торрент
+        answer = f"Fails ({e.code})"
     if answer.strip().startswith("Fails"):
         notify(f"❗ Не смог добавить {os.path.basename(path)}: файл не похож на торрент (или такой уже качается). Удалил его.")
     os.remove(path)
