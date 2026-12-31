@@ -127,7 +127,7 @@ def lan_scan():
 @app.get("/api/visits")
 def visits_status():
     """Посетители сайтов за сутки и баны fail2ban (блок под «Системой»)."""
-    return {"visits": visits.visits(), "fail2ban": visits.fail2ban()}
+    return {"visits": visits.visits(), "fail2ban": visits.fail2ban(), "vpn": visits.vpn()}
 
 
 @app.get("/api/history")

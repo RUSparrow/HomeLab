@@ -8,10 +8,11 @@ import time
 from collections import defaultdict
 from datetime import datetime
 
+import maxminddb
 import requests
 
 from app import lan
-from app.metrics import ttl_cache
+from app.metrics import get_amnezia_status, ttl_cache
 from app.settings import SERVER_IP
 
 # Журнал шлюза берём из Loki, а не из Docker: там он переживает пересоздание контейнера
@@ -219,6 +220,7 @@ def visits() -> dict:
 
     shown = sorted(people.items(), key=lambda kv: -kv[1]["last"])
     for key, p in shown:
+        p["geo"] = _country(p["ip"])
         p["host"] = _host(p["ip"]) if p["where"] == "интернет" else ""
         p["sites"] = [{"name": s, "views": n, **stays[key, s], "log": stays[key, s]["log"][:-31:-1]}
                       for s, n in sorted(p["sites"].items(), key=lambda kv: -kv[1])]
@@ -234,9 +236,30 @@ def visits() -> dict:
         "views": sum(p["views"] for p in plist),
         "sites": [{"name": s, "views": v, "visitors": len(site_people[s])}
                   for s, v in sorted(site_views.items(), key=lambda kv: -kv[1])],
-        "people": plist[:30],
+        "people": plist[:100],
         "bots": {"ips": len(blist), "requests": sum(b["requests"] for b in blist), "top": blist[:15]},
     }
+
+
+_countries = maxminddb.open_database("/country.mmdb")
+
+
+def _country(ip: str) -> dict | None:
+    """Страна по базе в образе — для гостей и клиентов VPN, их адреса наружу не отправляем."""
+    c = (_countries.get(ip) or {}).get("country") or {}
+    return {"code": c["iso_code"].lower(), "country": c["names"]["en"]} if c.get("iso_code") else None
+
+
+def vpn() -> dict:
+    """Клиенты VPN: кто на связи и откуда подключён."""
+    status = get_amnezia_status()
+    peers = []
+    for p in status.get("peers", []):
+        ip = (p["endpoint"] or "").rsplit(":", 1)[0].strip("[]")
+        peers.append({"name": p["name"], "online": p["online"], "last": p["handshake"], "ip": ip,
+                      "geo": _country(ip) if ip else None, "rx": p["received_bytes"], "tx": p["sent_bytes"]})
+    peers.sort(key=lambda p: (not p["online"], -p["last"]))
+    return {"available": status["available"], "peers": peers}
 
 
 _geo = {}  # ip → страна и город; адреса в банах повторяются, спрашиваем один раз

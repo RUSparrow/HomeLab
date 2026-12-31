@@ -3,3 +3,4 @@ uvicorn[standard]==0.34.0
 psutil==6.1.1
 docker==7.1.0
 requests==2.32.3
+maxminddb==2.6.2

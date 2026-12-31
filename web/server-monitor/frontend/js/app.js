@@ -1100,22 +1100,52 @@ setupFold($("docker-fold"), true);
 
 const count = (n, one, few, many) => `${n} ${plural(n, [one, few, many])}`;
 
-function renderVisitors(v) {
+const visitView = { where: "", sort: "last" };
+const VISIT_SORT = {
+  last: ["Сначала недавние", (a, b) => b.last - a.last],
+  views: ["Больше страниц", (a, b) => b.views - a.views],
+  country: ["По странам", (a, b) => (a.geo?.country || "").localeCompare(b.geo?.country || "") || b.last - a.last],
+};
+
+// Кто сейчас в VPN; остальные клиенты — одной строкой. Связь считается по обмену ключами за 3 минуты.
+function renderVpn(vpn) {
+  if (!vpn?.available) return '<div class="vpn"><b>VPN</b><small>нет данных</small></div>';
+  const online = vpn.peers.filter((p) => p.online);
+  const offline = vpn.peers.filter((p) => !p.online && p.last).map((p) => `${esc(p.name)} (${esc(fmtAgo(p.last))})`);
+  const never = vpn.peers.filter((p) => !p.last).map((p) => esc(p.name));
+  return `
+      <div class="vpn">
+        <div><b>Сейчас в VPN: ${online.length || "никого"}</b></div>
+        ${online.map((p) => `<div class="vpn__peer"><span class="dot dot--running"></span><b>${esc(p.name)}</b><small><code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></small>${place(p.geo)}
+          <small title="С запуска VPN">скачал ${fmtBytes(p.tx)} · отправил ${fmtBytes(p.rx)}</small></div>`).join("")}
+        ${offline.length ? `<small>Были в сети: ${offline.join(", ")}</small>` : ""}
+        ${never.length ? `<small>Не подключались с запуска VPN: ${never.join(", ")}</small>` : ""}
+      </div>`;
+}
+
+function renderVisitors(v, vpn) {
   if (!v?.available) return `<article class="dcard"><p class="muted">Журнал шлюза недоступен: ${esc(v?.error || "нет данных")}</p></article>`;
   const sites = v.sites.map((s) => `<button type="button" class="site-chip" data-visit="site:${esc(s.name)}">${esc(s.name)} <b>${s.views}</b><i>${s.visitors} чел.</i></button>`).join("");
-  const rows = v.people.map((p) => `
-    <div class="vrow" data-visit="who:${esc(p.ip)} ${esc(p.browser)}" tabindex="0" role="button">
-      <div><b>${esc(p.name || p.device)}</b><small>${esc(p.where)} · <code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></small></div>
+  const { where, sort } = visitView;
+  const people = v.people.filter((p) => !where || p.where === where).sort(VISIT_SORT[sort][1]);
+  const rows = people.map((p) => `
+    <div class="vrow${p.where === "VPN" ? " vrow--vpn" : ""}" data-visit="who:${esc(p.ip)} ${esc(p.browser)}" tabindex="0" role="button">
+      <div><b>${esc(p.name || p.device)}</b>${p.where === "VPN" ? ' <span class="badge badge--ok">VPN</span>' : ""}<small>${p.where === "VPN" ? "" : `${esc(p.where)} · `}<code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></small>${place(p.geo)}</div>
       <div class="vrow__sites">${esc(p.sites.map((s) => s.name).join(", ") || "—")}<small>${count(p.views, "страница", "страницы", "страниц")} · ${esc(fmtAgo(p.last))}</small></div>
     </div>`).join("");
+  const tabs = [["", "Все"], ["VPN", "VPN"], ["дом", "Дом"], ["интернет", "Интернет"]].map(([key, label]) =>
+    `<button type="button" class="range__btn${where === key ? " is-active" : ""}" data-where="${key}" aria-pressed="${where === key}">${label} ${key ? v.people.filter((p) => p.where === key).length : v.people.length}</button>`).join("");
+  const sorts = Object.entries(VISIT_SORT).map(([key, [label]]) => `<option value="${key}"${sort === key ? " selected" : ""}>${label}</option>`).join("");
   return `
     <article class="dcard">
       <div class="dcard__head">
         <div class="dcard__title"><span>Посетители</span></div>
         <span class="dcard__sub">${count(v.visitors, "устройство", "устройства", "устройств")} · ${count(v.views, "страница", "страницы", "страниц")}</span>
       </div>
+      ${renderVpn(vpn)}
       ${sites ? `<div class="site-chips">${sites}</div>` : ""}
-      <div class="vlist">${rows || '<p class="muted">За сутки никто не заходил</p>'}</div>
+      <div class="vlist-tools"><div class="range" role="group" aria-label="Откуда зашли">${tabs}</div><select id="visit-sort" aria-label="Порядок списка">${sorts}</select></div>
+      <div class="vlist">${rows || '<p class="muted">Никого за сутки</p>'}</div>
     </article>`;
 }
 
@@ -1127,6 +1157,7 @@ const visitWho = (p) => `
   <h3>${esc(p.name || p.device)}</h3>
   <dl class="kv">
     <dt>Откуда</dt><dd>${esc(WHERE[p.where] || p.where)} · <code data-copy="${esc(p.ip)}">${esc(p.ip)}</code></dd>
+    ${p.geo ? `<dt>Страна</dt><dd>${place(p.geo)}</dd>` : ""}
     ${p.host ? `<dt>Провайдер</dt><dd>${esc(p.host)}</dd>` : ""}
     <dt>Устройство</dt><dd>${esc(p.browser || p.device)}</dd>
   </dl>`;
@@ -1157,7 +1188,7 @@ function setupVisitPop() {
     clearTimeout(timer);
     pop.hidden = true;
     openId = "";
-    box.querySelector(".is-active")?.classList.remove("is-active");
+    box.querySelector("[data-visit].is-active")?.classList.remove("is-active");
   };
   const show = (el) => {
     const html = visitDetails(el.dataset.visit);
@@ -1202,6 +1233,14 @@ function setupVisitPop() {
   addEventListener("scroll", () => { if (openId) hide(); }, { passive: true });
 }
 setupVisitPop();
+
+$("visits").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-where]");
+  if (tab) { visitView.where = tab.dataset.where; state.renderVisits(); }
+});
+$("visits").addEventListener("change", (event) => {
+  if (event.target.id === "visit-sort") { visitView.sort = event.target.value; state.renderVisits(); }
+});
 
 // Флаг картинкой: Windows не рисует флаги-эмодзи. Место по IP примерное.
 const place = (g) => g ? `<small title="Примерно, по базе IP-адресов"><img class="flag" src="https://flagcdn.com/20x15/${esc(g.code)}.png" alt="">${esc([g.country, g.city].filter(Boolean).join(", "))}</small>` : "";
@@ -1258,7 +1297,8 @@ async function loadVisits() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     state.visits = data.visits;
-    patch(box, renderVisitors(data.visits) + renderGuard(data.fail2ban, data.visits?.bots));
+    state.renderVisits = () => patch(box, renderVisitors(data.visits, data.vpn) + renderGuard(data.fail2ban, data.visits?.bots));
+    state.renderVisits();
   } catch (err) {
     patch(box, `<article class="dcard"><p class="muted">Нет данных: ${esc(err.message)}</p></article>`);
   }

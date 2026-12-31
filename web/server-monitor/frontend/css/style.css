@@ -609,6 +609,12 @@ button.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .visits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .site-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .site-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
+.vpn { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.84rem; }
+.vpn__peer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.vpn small { color: var(--text-muted); font-size: 0.76rem; }
+.vlist-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.vlist-tools select { padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8rem; }
+.vrow--vpn { box-shadow: inset 3px 0 0 var(--green); }
 button.site-chip { border: 0; color: inherit; font-family: inherit; }
 [data-visit] { cursor: pointer; }
 [data-visit]:is(:hover, .is-active) { background: var(--surface-3); }
