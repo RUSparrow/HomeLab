@@ -10,7 +10,8 @@ if [ "${1:-}" = "--npm" ]; then
   tmp=$(mktemp -d); curl -sL "$url" | tar xz -C "$tmp"; cp "$tmp/package/dist/userScript.js" src/service/dist/userScript.js; rm -rf "$tmp"
   echo "userScript: $url"
 fi
-{ cat src/service/dist/userScript.js; [ -f extra.js ] && { echo; cat extra.js; }; } > updates/inject.js
+# diag.js — до скрипта (ловит ошибки и сырые ответы); сам скрипт — в try, чтобы его падение было видно в журнале
+{ [ -f diag.js ] && cat diag.js; echo; echo 'try {'; cat src/service/dist/userScript.js; echo; echo '; window.__hlBeacon && window.__hlBeacon("tizentube", "загружен"); } catch (e) { window.__hlBeacon && window.__hlBeacon("tizentube-crash", e && (e.stack || e.message)); }'; [ -f extra.js ] && { echo; cat extra.js; }; } > updates/inject.js
 openssl dgst -sha256 -sign ~/.config/homelab/hometube-sign.key updates/inject.js | base64 -w0 > updates/inject.js.sig
 openssl dgst -sha256 -verify sign.pub -signature <(base64 -d updates/inject.js.sig) updates/inject.js
 ls -la updates
