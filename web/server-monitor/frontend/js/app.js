@@ -1151,7 +1151,7 @@ function renderVisitors(v, vpn) {
 
 /* Окошко с подробностями: кто, откуда, с чего и что делал. Мышью — при наведении, пальцем — по нажатию. */
 const hm = (t) => new Date(t * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-const WHERE = { "дом": "домашняя сеть", VPN: "через VPN", "интернет": "из интернета" };
+const WHERE = { "дом": "домашняя сеть", VPN: "через VPN", "интернет": "из интернета", "сервер": "с самого сервера" };
 
 const visitWho = (p) => `
   <h3>${esc(p.name || p.device)}</h3>

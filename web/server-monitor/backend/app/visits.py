@@ -13,7 +13,7 @@ import requests
 
 from app import lan
 from app.metrics import get_amnezia_status, ttl_cache
-from app.settings import SERVER_IP
+from app.settings import AMNEZIA_CLIENT_NAMES, SERVER_IP
 
 # Журнал шлюза берём из Loki, а не из Docker: там он переживает пересоздание контейнера
 LOKI = f"http://{os.getenv('HOST_GATEWAY', 'host.docker.internal')}:3100/loki/api/v1/query_range"
@@ -26,10 +26,10 @@ SITES = {
     "8080": "Панель", "8081": "Визитка", "8082": "Цены", "8083": "Граф", "8084": "Текст",
     "8085": "Белая линия", "8086": "Фургон", "8087": "Тент", "8088": "Файлы", "8089": "Стего",
     "8090": "Paperclip", "8091": "Печать", "8092": "Торренты", "8095": "Проверка", "8096": "Мэтчбокс",
-    "8097": "Передача",
+    "8097": "Передача", "8098": "Приложение ТВ",
 }
 
-LINE = re.compile(r'^(\S+) (\d+) \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) (\d+) "([^"]*)" "([^"]*)"')
+LINE = re.compile(r'^(\S+) (\d+) \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: (\d+))?')
 ASSET = re.compile(r"^/(api|static|assets|grafana/(apis?|public|avatar))/|^/version\.txt$|\.(js|css|map|png|jpe?g|svg|ico|webp|woff2?|json|wasm|mjs)(\?|$)")
 BOT_UA = re.compile(r"bot|crawl|spider|scan|curl|wget|python|go-http|zgrab|censys|nmap|masscan|httpx|java/|libwww|^-$|^$", re.I)
 
@@ -40,6 +40,15 @@ PROBE = re.compile(r"/\.(env|git|aws|ssh|svn|vscode|npmrc|htpasswd|docker|kube)|
 KNOWN = re.compile(r"Censys|Palo Alto Networks|Shodan|InternetMeasurement|Shadowserver|zgrab|l9explore|Expanse", re.I)
 
 
+DOCKER_GATE = "172.26.0.1"  # так шлюз видит всё, что приходит через Docker: VPN и сам сервер
+
+
+def _vpn_ip(ip: str, port: str | None) -> str:
+    """Клиент VPN по диапазону исходящих портов (vpn/amnezia/name-ports.sh): 14xxx → 10.8.1.4."""
+    n = int(port or 0) // 1000 - 10
+    return f"10.8.1.{n}" if ip == DOCKER_GATE and 1 <= n <= 20 else ip
+
+
 def _where(ip: str) -> str:
     try:
         addr = ipaddress.ip_address(ip)
@@ -47,8 +56,10 @@ def _where(ip: str) -> str:
         return "интернет"
     if str(addr).startswith("192.168."):
         return "дом"
+    if str(addr).startswith("10.8.1."):
+        return "VPN"
     if addr.is_private or addr.is_loopback:
-        return "VPN"  # VPN и запросы с самого сервера приходят через шлюз Docker
+        return "сервер"
     return "интернет"
 
 
@@ -131,7 +142,7 @@ def visits() -> dict:
         return {"available": False, "error": str(exc)}
 
     net = lan.status()
-    names = {d["ip"]: d.get("name") for d in net.get("devices", []) if d.get("name")}
+    names = {d["ip"]: d.get("name") for d in net.get("devices", []) if d.get("name")} | AMNEZIA_CLIENT_NAMES
     own_ip = (net.get("router") or {}).get("external_ip")  # сам сервер по внешнему адресу
     assets = defaultdict(set)
     people = {}
@@ -144,7 +155,8 @@ def visits() -> dict:
         m = LINE.match(line)
         if not m:
             continue
-        ip, port, ts, method, path, status, size, ref, ua = m.groups()
+        ip, port, ts, method, path, status, size, ref, ua, guest_port = m.groups()
+        ip = _vpn_ip(ip, guest_port)
         when = int(datetime.strptime(ts, "%d/%b/%Y:%H:%M:%S %z").timestamp())
         where, script = _where(ip), bool(BOT_UA.search(ua))
         if ip in (own_ip, SERVER_IP):
